@@ -26,7 +26,8 @@ jobs:
           languages: csharp
           build-mode: manual
           queries: security-extended
-      - run: dotnet build -c Release
+      - run: dotnet build iso20022-pacs008-validator.sln -c Release
+      - run: dotnet build prog2200/Prog2200.Sentiment.sln -c Release
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:csharp

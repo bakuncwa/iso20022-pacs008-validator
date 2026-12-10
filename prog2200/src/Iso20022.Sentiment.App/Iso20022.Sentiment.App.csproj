@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- Build (not run) on macOS and Linux for CI and CodeQL. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyTitle>ISO 20022 Payments</AssemblyTitle>
+    <Description>Windows Forms client: card export guardrails, anomaly and decline models, settlement checks; payment-comment sentiment.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Iso20022.Cards\Iso20022.Cards.csproj" />
+    <ProjectReference Include="..\Iso20022.Sentiment\Iso20022.Sentiment.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,37 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "shell",
+      "command": "dotnet build iso20022-pacs008-validator.sln && dotnet build prog2200/Prog2200.Sentiment.sln",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "test",
+      "type": "shell",
+      "command": "dotnet test iso20022-pacs008-validator.sln && dotnet test prog2200/Prog2200.Sentiment.sln",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "card-seed",
+      "type": "shell",
+      "command": "make card-seed",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build-api",
+      "type": "shell",
+      "command": "dotnet build src/Iso20022.Api",
+      "problemMatcher": "$msCompile"
+    }
+  ]
+}

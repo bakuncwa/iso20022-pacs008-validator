@@ -1,9 +1,9 @@
 namespace Iso20022.Sentiment.Tests;
 
-/// <summary>Part B: retraining with the user's own label and comparing original and retrained parameters.</summary>
+/// <summary>Retraining with a labelled comment and comparison of original and retrained parameters.</summary>
 public class RetrainingTests(TrainedModelFixture fixture) : IClassFixture<TrainedModelFixture>
 {
-    private const string Comment = "The waiter was friendly but the burger was way too salty.";
+    private const string Comment = "The transfer went through but the fee was higher than expected.";
 
     [Fact]
     public void RetrainedParametersDifferFromTheOriginal()
@@ -20,11 +20,11 @@ public class RetrainingTests(TrainedModelFixture fixture) : IClassFixture<Traine
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void PredictionMovesTowardsTheUserLabel(bool userSaysPositive)
+    public void PredictionMovesTowardsTheLabel(bool isPositive)
     {
-        var report = fixture.CreateIsolatedService().Retrain(Comment, userSaysPositive);
+        var report = fixture.CreateIsolatedService().Retrain(Comment, isPositive);
 
-        if (userSaysPositive)
+        if (isPositive)
         {
             Assert.True(report.RetrainedPrediction.Probability > report.OriginalPrediction.Probability);
         }
@@ -33,14 +33,14 @@ public class RetrainingTests(TrainedModelFixture fixture) : IClassFixture<Traine
             Assert.True(report.RetrainedPrediction.Probability < report.OriginalPrediction.Probability);
         }
 
-        Assert.Equal(userSaysPositive, report.RetrainedPrediction.IsPositive);
+        Assert.Equal(isPositive, report.RetrainedPrediction.IsPositive);
     }
 
     [Fact]
     public void DefaultWeightFlipsAConfidentPrediction()
     {
         var service = fixture.CreateIsolatedService();
-        const string comment = "Honestly the best tacos in town.";
+        const string comment = "Sending money abroad is fast and cheap.";
         Assert.True(service.Predict(comment).IsPositive);
 
         var report = service.Retrain(comment, isPositive: false);
@@ -64,7 +64,7 @@ public class RetrainingTests(TrainedModelFixture fixture) : IClassFixture<Traine
     {
         var service = fixture.CreateIsolatedService();
         var first = service.Retrain(Comment, isPositive: false);
-        var second = service.Retrain("Cozy room, slow kitchen.", isPositive: true);
+        var second = service.Retrain("Easy bill payment, slow refunds.", isPositive: true);
 
         Assert.Equal(1, first.FeedbackCount);
         Assert.Equal(2, second.FeedbackCount);
@@ -116,9 +116,9 @@ public class RetrainingTests(TrainedModelFixture fixture) : IClassFixture<Traine
     public void StoresCommentsWithTabsAndLineBreaksSafely()
     {
         var service = fixture.CreateIsolatedService();
-        var report = service.Retrain("Great\tcoffee,\r\nrude staff.", isPositive: false);
+        var report = service.Retrain("Great\tapp,\r\nslow refund.", isPositive: false);
 
-        Assert.Equal("Great coffee, rude staff.", report.Comment);
+        Assert.Equal("Great app, slow refund.", report.Comment);
         Assert.Equal(1, service.FeedbackCount);
     }
 }
