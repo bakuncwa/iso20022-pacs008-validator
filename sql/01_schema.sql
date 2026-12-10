@@ -120,4 +120,88 @@ CREATE TABLE dbo.SECURITY_FINDING (
     Endpoint      NVARCHAR(200) NULL,
     Status        NVARCHAR(16)  NOT NULL
 );
+
+-- Gateway operations (merchant transaction export layout). ReferenceId: parent operation. Sales in Credit; RV/RF in Debit.
+CREATE TABLE dbo.CARD_TRANSACTION (
+    UniqueId                 NVARCHAR(32)  NOT NULL PRIMARY KEY,
+    ShortId                  NVARCHAR(14)  NOT NULL UNIQUE,
+    PaymentType              NCHAR(2)      NOT NULL CHECK (PaymentType IN (N'RI', N'3D', N'DB', N'PA', N'CP', N'RV', N'RF', N'RG', N'CF')),
+    PaymentMethod            NCHAR(2)      NOT NULL CHECK (PaymentMethod IN (N'CC', N'DC', N'RM')),
+    Mode                     NVARCHAR(16)  NOT NULL,
+    RequestTimestamp         DATETIME2(0)  NOT NULL,
+    TransactionId            NVARCHAR(64)  NULL,
+    ChannelName              NVARCHAR(64)  NOT NULL,
+    CustomerCountry          NCHAR(2)      NULL,
+    AccountCountry           NCHAR(2)      NULL,
+    AccountNumberLast4       NCHAR(4)      NULL CHECK (AccountNumberLast4 NOT LIKE N'%[^0-9]%'),
+    ReturnCode               NCHAR(11)     NOT NULL,
+    AccountHolder            NVARCHAR(128) NULL,
+    Brand                    NVARCHAR(16)  NOT NULL,
+    Debit                    DECIMAL(18,2) NULL CHECK (Debit >= 0),
+    Credit                   DECIMAL(18,2) NULL CHECK (Credit >= 0),
+    Currency                 NCHAR(3)      NULL,
+    Result                   NCHAR(3)      NOT NULL CHECK (Result IN (N'ACK', N'NOK')),
+    StatusCode               NCHAR(2)      NOT NULL,
+    ReasonCode               NCHAR(2)      NOT NULL,
+    Usage                    NVARCHAR(256) NULL,
+    MerchantAccountId        NVARCHAR(32)  NOT NULL,
+    Bin                      NCHAR(6)      NULL,
+    Ip                       NVARCHAR(45)  NULL,
+    IpCountry                NCHAR(2)      NULL,
+    BulkId                   DATE          NOT NULL,
+    Source                   NVARCHAR(16)  NOT NULL,
+    ChannelId                NVARCHAR(32)  NOT NULL,
+    ReferenceId              NVARCHAR(32)  NULL REFERENCES dbo.CARD_TRANSACTION (UniqueId),
+    MerchantName             NVARCHAR(64)  NOT NULL,
+    PspName                  NVARCHAR(32)  NOT NULL,
+    Descriptor               NVARCHAR(128) NULL,
+    MerchantAccountName      NVARCHAR(96)  NULL,
+    ClearingInstituteName    NVARCHAR(64)  NULL,
+    ClearingInstituteCountry NCHAR(2)      NULL,
+    ClearingInstituteType    NVARCHAR(32)  NULL,
+    MerchantId               NVARCHAR(32)  NOT NULL,
+    ResultTimestamp          DATETIME2(0)  NULL,
+    CVVResult                NCHAR(1)      NULL,
+    ECI                      NCHAR(2)      NULL,
+    CONSTRAINT CK_CARD_TRANSACTION_OneSide CHECK (Debit IS NULL OR Credit IS NULL),
+    CONSTRAINT CK_CARD_TRANSACTION_ResultAfterRequest CHECK (ResultTimestamp IS NULL OR ResultTimestamp >= RequestTimestamp)
+);
+CREATE INDEX IX_CARD_TRANSACTION_ReferenceId ON dbo.CARD_TRANSACTION (ReferenceId);
+CREATE INDEX IX_CARD_TRANSACTION_Merchant_Date ON dbo.CARD_TRANSACTION (MerchantId, BulkId);
+GO
+
+-- One pacs.008 per merchant and currency: NetAmount = DB + CP - RF. Joins dbo.MESSAGE on MsgId or UETR.
+CREATE TABLE dbo.CARD_SETTLEMENT (
+    MsgId            NVARCHAR(35)  NOT NULL PRIMARY KEY,
+    EndToEndId       NVARCHAR(35)  NOT NULL UNIQUE,
+    UETR             NVARCHAR(36)  NOT NULL UNIQUE,
+    MerchantId       NVARCHAR(32)  NOT NULL,
+    MerchantName     NVARCHAR(64)  NOT NULL,
+    Currency         NCHAR(3)      NOT NULL,
+    WindowStart      DATE          NOT NULL,
+    WindowEnd        DATE          NOT NULL,
+    SettlementDate   DATE          NOT NULL,
+    CreationDateTime DATETIME2(0)  NOT NULL,
+    SalesCount       INT           NOT NULL CHECK (SalesCount >= 0),
+    SalesAmount      DECIMAL(18,2) NOT NULL CHECK (SalesAmount >= 0),
+    CaptureCount     INT           NOT NULL CHECK (CaptureCount >= 0),
+    CaptureAmount    DECIMAL(18,2) NOT NULL CHECK (CaptureAmount >= 0),
+    RefundCount      INT           NOT NULL CHECK (RefundCount >= 0),
+    RefundAmount     DECIMAL(18,2) NOT NULL CHECK (RefundAmount >= 0),
+    NetAmount        DECIMAL(18,2) NOT NULL CHECK (NetAmount > 0),
+    DebtorAgentBic   NVARCHAR(11)  NOT NULL,
+    CreditorAgentBic NVARCHAR(11)  NOT NULL,
+    FileName         NVARCHAR(64)  NOT NULL,
+    CONSTRAINT UQ_CARD_SETTLEMENT_Merchant UNIQUE (MerchantId, Currency, SettlementDate),
+    CONSTRAINT CK_CARD_SETTLEMENT_Net CHECK (NetAmount = SalesAmount + CaptureAmount - RefundAmount),
+    CONSTRAINT CK_CARD_SETTLEMENT_Window CHECK (WindowStart <= WindowEnd AND WindowEnd < SettlementDate),
+    CONSTRAINT CK_CARD_SETTLEMENT_Agents CHECK (DebtorAgentBic <> CreditorAgentBic)
+);
+
+-- Transactions paid by each settlement; a transaction settles once.
+CREATE TABLE dbo.CARD_SETTLEMENT_ITEM (
+    MsgId    NVARCHAR(35) NOT NULL REFERENCES dbo.CARD_SETTLEMENT (MsgId),
+    UniqueId NVARCHAR(32) NOT NULL UNIQUE REFERENCES dbo.CARD_TRANSACTION (UniqueId),
+    CONSTRAINT PK_CARD_SETTLEMENT_ITEM PRIMARY KEY (MsgId, UniqueId)
+);
 GO
