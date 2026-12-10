@@ -1,6 +1,6 @@
 # PROG 2200 — Payment Sentiment Model (ML.NET)
 
-A binary sentiment classifier for card and payment comments, with a Windows Forms client for prediction, warm-start retraining and parameter comparison. This folder is separate from the ISO 20022 validator described in the [root README](../README.md); it has its own solution, `Prog2200.Sentiment.sln`, and shares the root `Directory.Build.props` and CI. The client's **Cards** page uses `Iso20022.Cards` from the root project (see the root README, *Card Monitoring Models*).
+A binary sentiment classifier for card and payment comments, with a Windows Forms client for prediction, warm-start retraining and parameter comparison. This folder is separate from the ISO 20022 validator described in the [root README](../README.md); it has its own solution, `Prog2200.Sentiment.sln`, and shares the root `Directory.Build.props` and CI. The client's **Card transactions** page uses `Iso20022.Cards` from the root project (see the root README, *Card Monitoring Models*).
 
 | Project | Role |
 |---------|------|
@@ -67,6 +67,17 @@ The **Prediction** group shows the sentiment, the certainty (calibrated probabil
 
 Retraining on the labelled comment alone collapses the model: regularisation drives the remaining weights towards zero. Retaining the training split prevents this. Labelling *"Sending money abroad is fast and cheap."* as negative moves its prediction from 92.7% to 2.0% positive while test accuracy remains 94.3%; the largest weight changes are the comment's own n-grams ("and cheap", "cheap", "is fast"). Words absent from the training vocabulary receive no word features on retraining but contribute through character 4-grams.
 
+## Versioning and audit trail
+
+Each train, retrain and reset is recorded in a local SQLite registry (`Registry/model-registry.db`, tables as in `sql/05_model_registry.sql`):
+
+- **Versioning:** `sentiment-v{n}`; a retrained version references the original it was warm-started from (`ParentVersion`). One version is active at a time; the previous one is archived.
+- **Archive:** featurizer, model and feedback file are copied to `Registry/archive/{version}/` with SHA-256 checksums, verified when the version is viewed.
+- **Evaluation:** test-split metrics are stored per version (`MODEL_EVALUATION`).
+- **Audit trail:** append-only `TRAIN`, `RETRAIN`, `RESET`, `REGISTER`, `ARCHIVE`, `ACTIVATE` entries.
+
+The version list in the **Model** group shows a stored version's report and evaluation; the **History** tab lists the audit trail (double-click to open a version). The card transactions page records each run as `card-v{n}` with both models archived.
+
 ## Scope relative to pacs.008
 
 The model classifies free text; it does not read ISO 20022 messages. pacs.008 carries free text in `RmtInf/Ustrd` and `InstrForCdtrAgt/InstrInf`, but those fields hold remittance references and instructions rather than customer sentiment, so the model is not applied to them.
@@ -80,7 +91,7 @@ make sentiment-app     # dotnet run --project prog2200/src/Iso20022.Sentiment.Ap
 make sentiment-test    # dotnet test prog2200/tests/Iso20022.Sentiment.Tests (any OS)
 ```
 
-On first start the client trains and saves the sentiment model under `bin/.../Models/`. The **Cards** page's **Run** checks the card export, trains the card models and validates the settlements (under 1 s).
+On first start the client trains and saves the sentiment model under `bin/.../Models/`. The **Card transactions** page's **Run** checks the card export, trains the card models and validates the settlements (under 1 s).
 
 ## Citations
 

@@ -46,7 +46,7 @@ db-up:
 	docker compose up -d sql
 
 db-init:
-	docker compose exec sql /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$(MSSQL_SA_PASSWORD)" -i /sql/01_schema.sql -i /sql/02_seed.sql -i /sql/03_seed_card_transactions.sql -i /sql/04_seed_card_settlements.sql
+	docker compose exec sql /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$(MSSQL_SA_PASSWORD)" -i /sql/01_schema.sql -i /sql/02_seed.sql -i /sql/03_seed_card_transactions.sql -i /sql/04_seed_card_settlements.sql -i /sql/05_model_registry.sql
 
 db-down:
 	docker compose down

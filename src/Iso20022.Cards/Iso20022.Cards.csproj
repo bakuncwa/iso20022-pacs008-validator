@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Iso20022.Core\Iso20022.Core.csproj" />
+    <ProjectReference Include="..\Iso20022.ModelRegistry\Iso20022.ModelRegistry.csproj" />
   </ItemGroup>
 
   <ItemGroup>
