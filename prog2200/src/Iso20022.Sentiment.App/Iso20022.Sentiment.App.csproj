@@ -12,7 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Iso20022.Cards\Iso20022.Cards.csproj" />
+    <ProjectReference Include="..\..\..\src\Iso20022.Cards\Iso20022.Cards.csproj" />
     <ProjectReference Include="..\Iso20022.Sentiment\Iso20022.Sentiment.csproj" />
   </ItemGroup>
 

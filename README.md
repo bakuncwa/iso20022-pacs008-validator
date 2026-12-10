@@ -22,8 +22,7 @@ The project mirrors how banks and payment processors check ISO 20022 messages be
 | **CI/CD & Security Scanning** | GitHub Actions: `ci` builds and tests every push and pull request; `codeql` runs CodeQL static analysis (security-extended queries) on C#; Dependabot opens weekly grouped NuGet and Actions updates |
 | **Reporting** | Power BI Desktop (Power BI Service if a licence is available) |
 | **Anomaly Scoring** | ML.NET (randomized PCA anomaly detection on rule-valid messages), `Microsoft.Extensions.ML` `PredictionEnginePool` |
-| **Card Monitoring** | ML.NET randomized PCA anomaly score, L-BFGS bank-decline model, binomial merchant-day monitor; export guardrails and pacs.008 settlement checks |
-| **Payment Sentiment** | ML.NET L-BFGS logistic regression on card and payment comments; Windows Forms client with warm-start retraining |
+| **Card Monitoring** | Card export guardrails, ML.NET randomized PCA anomaly score and L-BFGS bank-decline model, binomial merchant-day monitor, weekly pacs.008 settlement checks |
 
 ---
 
@@ -75,8 +74,6 @@ Targets are provisional until the first baseline run.
 | [AWS rapide ISO 20022 generator](https://github.com/aws-samples/iso20022-message-generator) | Synthetic pacs.008 XML with randomised charge bearer, purpose codes, parties, BICs and currencies | Set with `-n` (5,000+ per run) | Free, MIT-0 licence |
 | ISO 20022 message definitions (iso20022.org) | Official pacs.008 XSD schema | One pinned version | Free |
 | Fictitious BIC and LEI (Legal Entity Identifier) reference lists | Format-valid identifiers for `application.yaml` | 50–200 entries | Created for this project |
-| Card-transaction seed | Gateway operations based off merchant transaction data; card attributes from IBM TabFormer [23], order timing from PaySim [24], gateway lifecycle synthetic | 50 rows | `generator/extract_card_sources.py`, `generator/generate_card_transactions.py` |
-| Card merchant settlements | pacs.008 credit transfers from acquirer to merchant, netting the approved card seed | 4 messages | `generator/generate_card_settlements.py` |
 
 Real BIC and LEI directories are licensed, so only fictitious, format-valid identifiers are used.
 
@@ -121,9 +118,6 @@ erDiagram
     REQUIREMENT ||--o{ TEST_CASE : "verified by"
     TEST_CASE ||--o{ TEST_EXECUTION : "executed as"
     TEST_EXECUTION ||--o{ DEFECT : raises
-    CARD_TRANSACTION |o--o{ CARD_TRANSACTION : "referenced by"
-    CARD_SETTLEMENT ||--|{ CARD_SETTLEMENT_ITEM : "pays out"
-    CARD_TRANSACTION ||--o| CARD_SETTLEMENT_ITEM : "settled in"
 
     RUN {
         string RunId PK
@@ -202,41 +196,6 @@ erDiagram
         string Severity
         string Status
     }
-    CARD_TRANSACTION {
-        string UniqueId PK
-        string ShortId
-        string PaymentType
-        datetime RequestTimestamp
-        string TransactionId
-        string ReferenceId FK
-        string Brand
-        string AccountNumberLast4
-        decimal Debit
-        decimal Credit
-        string Currency
-        string Result
-        string ReturnCode
-        string MerchantId
-        string MerchantName
-    }
-    CARD_SETTLEMENT {
-        string MsgId PK
-        string EndToEndId
-        string UETR
-        string MerchantId
-        string Currency
-        date SettlementDate
-        decimal SalesAmount
-        decimal CaptureAmount
-        decimal RefundAmount
-        decimal NetAmount
-        string DebtorAgentBic
-        string CreditorAgentBic
-    }
-    CARD_SETTLEMENT_ITEM {
-        string MsgId PK, FK
-        string UniqueId PK, FK
-    }
 ```
 
 `LOAD_TEST_RESULT` (scenario, requests per second, p50/p95/p99 latency, error rate) and `SECURITY_FINDING` (scan date, OWASP category, severity, endpoint, status) are stored alongside and joined to test cases by `TestCaseId`.
@@ -249,8 +208,8 @@ The export covers 28 days (2–29 Nov 2026) and four merchants: 5,155 lines, of 
 
 | Layer | Source | Attributes |
 |-------|--------|------------|
-| Card authorisation | IBM TabFormer [23] (Apache-2.0) | Amount, merchant category (MCC), `Brand`, `PaymentMethod` (`CC` credit, `DC` debit), decline or gateway error (from `Errors?`), 3-D Secure failure (from `Is Fraud?`) |
-| Order timing | PaySim [24] (CC BY-SA 4.0) | Hour of day: PaySim step mod 24. Days are uniform over the window, because PaySim `PAYMENT` volume has multi-day gaps |
+| Card authorisation | IBM TabFormer [17] (Apache-2.0) | Amount, merchant category (MCC), `Brand`, `PaymentMethod` (`CC` credit, `DC` debit), decline or gateway error (from `Errors?`), 3-D Secure failure (from `Is Fraud?`) |
+| Order timing | PaySim [18] (CC BY-SA 4.0) | Hour of day: PaySim step mod 24. Days are uniform over the window, because PaySim `PAYMENT` volume has multi-day gaps |
 | Gateway mechanics | Synthetic | Lifecycle and `ReferenceId` links, identifiers, status/reason tuples, test BINs, RFC 5737/3849 IP addresses, holder names, merchants and acquirers |
 | Scenarios | Synthetic | Gateway outage, card-testing attack, refund wave (labelled ground truth) |
 | Defects | Synthetic | 125 injected row defects, one per row (labelled ground truth) |
@@ -370,9 +329,9 @@ Three models run on the clean `DB`/`PA` attempts (1,571 rows). They follow the g
 
 | Model | Method | Training | Result |
 |-------|--------|----------|--------|
-| Transaction anomaly score | Randomized PCA [25]; score = reconstruction error; threshold = 99th percentile of baseline scores | 717 attempts, days 1–14, scenario rows excluded | AUC 0.972 for scenario attempts on days 15–28; 58.3% flagged (card testing 47 of 70, outage 20 of 45); 1.6% of other attempts flagged |
+| Transaction anomaly score | Randomized PCA [19]; score = reconstruction error; threshold = 99th percentile of baseline scores | 717 attempts, days 1–14, scenario rows excluded | AUC 0.972 for scenario attempts on days 15–28; 58.3% flagged (card testing 47 of 70, outage 20 of 45); 1.6% of other attempts flagged |
 | Bank-decline probability | L-BFGS logistic regression; label `800.100.*`; pre-authorisation features only; split by time | 1,061 attempts, days 1–21; test 395, days 22–28; scenario rows excluded | AUC 0.558; accuracy 91.4%, equal to the no-decline baseline; log-loss 0.418 |
-| Merchant-day rate monitor | One-tailed exact binomial test against the merchant's baseline rate, Bonferroni α = 0.05 / 224, and robust z ≥ 3 [26] | Baseline days 1–14 per merchant and kind | 2 alerts in 224 merchant-day series: Northwind gateway errors on 18 Nov (73% vs 1.9%) and Fabrikam bank declines on 24 Nov (80% vs 6.9%). Next-strongest p = 0.0064, below the alert level |
+| Merchant-day rate monitor | One-tailed exact binomial test against the merchant's baseline rate, Bonferroni α = 0.05 / 224, and robust z ≥ 3 [20] | Baseline days 1–14 per merchant and kind | 2 alerts in 224 merchant-day series: Northwind gateway errors on 18 Nov (73% vs 1.9%) and Fabrikam bank declines on 24 Nov (80% vs 6.9%). Next-strongest p = 0.0064, below the alert level |
 
 Issuer errors in TabFormer are only weakly predictable from pre-authorisation fields, so the decline model is near chance on normal traffic. Its use here is expected-against-observed: during card testing it expects 3.6 declines among 70 attempts while 66 occur, and during the outage it expects 3.4 while none occur, because the failures are gateway errors. The anomaly score and the rate monitor detect the scenarios; the decline model explains which side failed.
 
@@ -491,7 +450,9 @@ make test
 # 5. Start the API
 make api
 
-# Optional: local SQL Server with the schema, reference data, 4,884 card transactions, quarantine and 16 settlements
+# Card seed, settlements and card tests (deterministic; SQL Server via Docker)
+make card-seed
+make card-test
 make db-up db-init
 ```
 
@@ -505,9 +466,12 @@ Increase `-n` (for example `make generate N=50000`) to stress-test the worker; c
 
 ```
 iso20022-pacs008-validator/
-├── generator/                      # rapide build scripts, application.yaml, fictitious BIC/LEI lists, card-source extractor, seed and settlement generators
+├── generator/                      # rapide build scripts, application.yaml, fictitious BIC/LEI lists
 │   ├── application.yaml
-│   ├── reference/
+│   ├── extract_card_sources.py     # TabFormer and PaySim extracts
+│   ├── generate_card_transactions.py
+│   ├── generate_card_settlements.py
+│   ├── reference/                  # BIC lists, card export, ground truth, settlement messages
 │   └── run_rapide.sh
 ├── schemas/                        # pinned pacs.008 XSD
 ├── src/
@@ -516,15 +480,12 @@ iso20022-pacs008-validator/
 │   ├── Iso20022.Injector/          # defect injector + ground-truth writer
 │   ├── Iso20022.Anomaly/           # ML.NET feature pipeline, training and scoring
 │   ├── Iso20022.Cards/             # card export guardrails, anomaly/decline models, merchant-day monitor, settlement checks
-│   ├── Iso20022.Sentiment/         # ML.NET payment-comment sentiment model + cleaned data file
-│   ├── Iso20022.Sentiment.App/     # Windows Forms client: Cards (run, quarantine, anomalies, alerts, settlements) and Sentiment
 │   ├── Iso20022.Worker/            # Channels pipeline: reader → XSD → rules → anomaly scorer → writer
 │   └── Iso20022.Api/               # ASP.NET Core API
 ├── tests/
 │   ├── Iso20022.Rules.Tests/       # xUnit unit tests per rule
 │   ├── Iso20022.Anomaly.Tests/     # feature extraction and scoring tests
 │   ├── Iso20022.Cards.Tests/       # guardrails vs ground truth, models, monitor, settlements
-│   ├── Iso20022.Sentiment.Tests/   # data file, training, prediction and retraining tests
 │   ├── Iso20022.Integration.Tests/ # Testcontainers end-to-end tests
 │   ├── Iso20022.Specs/             # Reqnroll Given/When/Then scenarios
 │   ├── Iso20022.Benchmarks/        # BenchmarkDotNet
@@ -532,10 +493,11 @@ iso20022-pacs008-validator/
 │   └── security/                   # OWASP ZAP configuration
 ├── qa/                             # personas, RTM, test cases, defect log, test report (CSV + XLSX)
 ├── models/                         # versioned ML.NET model files (.zip)
-├── sql/                            # schema and seed scripts (03: card transactions, 04: their pacs.008 settlements)
+├── sql/                            # schema and seed scripts
 ├── powerbi/                        # .pbix report and theme
 ├── infra/                          # Bicep or Terraform for Azure resources
 ├── demo/                           # screenshots and demo recording
+├── prog2200/                       # PROG 2200 coursework: payment sentiment model and Windows Forms client (own README and solution)
 ├── .github/workflows/ci.yml
 ├── Makefile
 ├── .env.example
@@ -588,89 +550,6 @@ Results go to `ANOMALY_SCORE` and appear in the Power BI **Anomalies** page.
 ### `src/Iso20022.Api` — Validation API
 
 Reuses `Iso20022.Rules`, so a rule is written and tested once and behaves identically in batch and API modes.
-
----
-
-## Payment Sentiment Model (ML.NET)
-
-A binary sentiment classifier for card and payment comments, with a Windows Forms client for prediction, warm-start retraining and parameter comparison. It shares the solution's build, test and CI configuration; the validation pipeline (`Iso20022.Worker`, `Iso20022.Api`) does not depend on it.
-
-| Project | Role |
-|---------|------|
-| `src/Iso20022.Sentiment` | Featurizer, trainer, evaluation, prediction, warm-start retraining, parameter comparison (`SentimentModelService`) |
-| `src/Iso20022.Sentiment.App` | Windows Forms client (`net10.0-windows`); builds on any OS through `EnableWindowsTargeting`, runs on Windows |
-| `tests/Iso20022.Sentiment.Tests` | 39 xUnit tests: data file, accuracy thresholds, prediction, retraining, reset, input validation |
-
-### Data
-
-`src/Iso20022.Sentiment/Data/fintech_reviews_clean.tsv` contains App Store reviews of 32 Philippine e-wallet, payment and banking applications from the Kaggle dataset *Philippine FinTech Apple App Store Reviews* (CC0) [22]. `prepare_fintech_reviews.py` in the same folder rebuilds the file from the download.
-
-| Step | Rule | Rows removed |
-|------|------|--------------|
-| Label | 1–2 stars → `0`, 4–5 stars → `1`; 3 stars removed | 2,992 |
-| Topic | Card or money movement (transfer, payment, refund, cash-in, fee, balance, …) | 21,146 |
-| Language | English (stop-word ratio test) | 1,998 |
-| Length | 4–60 words after cleaning | 3,492 |
-| Privacy | E-mail, URL, @handle or 6+ digit run (phone, account, reference numbers) | 118 |
-| Deduplication | Case-insensitive | 6 |
-| Label noise | Out-of-fold (5-fold) Naive Bayes probability of the assigned label < 0.05 | 739 (527 labelled `1`, 212 labelled `0`) |
-| Balance | All 1,601 remaining positives plus 1,601 sampled negatives (fixed seed) | 6,570 negatives |
-
-Cleaning applies Unicode NFC, removes emoji and symbols, and collapses whitespace. User names, identifiers, dates and titles are never read. Result: 3,202 rows, `Comment` and `Sentiment` (`1` positive, `0` negative), tab-separated.
-
-The label-noise step addresses star ratings that contradict the review text. Users frequently award five stars to support requests (for example *"Please I need my money. I can't open my acc…"*), which would otherwise train the model to treat complaints as positive. The filter is a confident-learning heuristic: a row is removed when a model trained without it assigns its label a probability below 0.05. `DataFileTests` verifies the file's format, balance, uniqueness and the absence of personal data.
-
-### Model
-
-| Stage | Implementation |
-|-------|----------------|
-| Featurization | `FeaturizeText`: lower-case word 1- and 2-grams and character 4-grams, L2-normalised (55,875 features); stop words retained so negations such as "not" persist |
-| Training | `LbfgsLogisticRegression`, binary, Platt-calibrated, L2 = 0.1 (selected by 5-fold cross-validation); 80/20 split with a fixed seed; vocabulary learned from the training split only; featurizer and model saved as separate files |
-| Evaluation | `BinaryClassification.Evaluate` on the held-out split plus 5-fold cross-validation on the training split |
-
-| Measure (seed 1) | Value |
-|------------------|-------|
-| Test accuracy | 94.3% |
-| Test AUC | 0.990 |
-| Test F1 | 0.942 |
-| Test log-loss | 0.200 |
-| 5-fold cross-validated accuracy | 94.1% ± 1.0% |
-
-| Actual \ Predicted | Positive | Negative | Recall |
-|--------------------|----------|----------|--------|
-| Positive | 308 | 19 | 0.942 |
-| Negative | 19 | 317 | 0.943 |
-| Precision | 0.942 | 0.943 | |
-
-The label-noise filter also removes ambiguous rows from the test split, so these figures overstate accuracy on unfiltered production text. Before filtering, test accuracy was 85.5%.
-
-**Compare Trainers** scores each linear trainer on the same split: L-BFGS logistic regression 94.3%, averaged perceptron 93.8%, SDCA logistic regression 93.7%, linear SVM 93.5%, and online-gradient-descent linear regression on the 0/1 label 87.3% (RMSE 0.435, R² 0.242). L-BFGS is selected because, unlike SDCA, it accepts the original weights as a starting point for retraining [18].
-
-### Client
-
-The **Prediction** group shows the sentiment, the certainty (calibrated probability of the predicted class), the raw linear score before calibration (positive values favour **Positive**), the model in use (original or retrained), and that model's test-split evaluation (accuracy, AUC, F1, log-loss). The evaluation is refreshed after training, retraining and reset.
-
-### Retraining
-
-1. A comment is entered, **Predict** is run, a label (**Positive** or **Negative**) is selected and **Retrain** is run.
-2. The saved featurizer and original model are loaded; the original `LinearBinaryModelParameters` (weights and bias) are extracted from the calibrated model.
-3. The retraining set is the original training split plus all labelled comments, each weighted by **Weight** (default 25) through an example-weight column.
-4. `LbfgsLogisticRegression().Fit(data, originalParameters)` retrains from the original weights. The retrained model is saved and the comment is appended to `Models/sentiment-feedback.tsv`.
-5. The client reports whether the parameters changed, the bias before and after, the number of changed weights, the largest and L2 change, the 15 largest changes by n-gram, and the prediction and test accuracy of both models. **Reset** restores the original model and clears the feedback.
-
-Retraining on the labelled comment alone collapses the model: regularisation drives the remaining weights towards zero. Retaining the training split prevents this. Labelling *"Sending money abroad is fast and cheap."* as negative moves its prediction from 92.7% to 2.0% positive while test accuracy remains 94.3%; the largest weight changes are the comment's own n-grams ("and cheap", "cheap", "is fast"). Words absent from the training vocabulary receive no word features on retraining but contribute through character 4-grams.
-
-### Scope relative to pacs.008
-
-The model classifies free text; it does not read ISO 20022 messages. pacs.008 carries free text in `RmtInf/Ustrd` and `InstrForCdtrAgt/InstrInf`, but those fields hold remittance references and instructions rather than customer sentiment, so the model is not applied to them.
-
-### Running
-
-On Windows, open `iso20022-pacs008-validator.sln` in Visual Studio 2026 (.NET 10 SDK); `Iso20022.Sentiment.App` is the first project and the default startup project. Alternatively run `make sentiment-app` or `dotnet run --project src/Iso20022.Sentiment.App`. On first start the client trains and saves the sentiment model under `bin/.../Models/`. The **Cards** page's **Run** checks the export, trains the card models and validates the settlements (under 1 s). `make card-test` and `make sentiment-test` run the tests on any OS.
-
-### Citations
-
-The pipeline follows Microsoft's sentiment-analysis tutorial [17] and retraining guide [18]; trainer and featurizer options follow the ML.NET API documentation [19][20]. The separate featurizer/model files and the retrain-and-compare approach follow D. Russell's ML.NET demonstration code [21]. Data: Kaggle [22].
 
 ---
 
@@ -1068,22 +947,10 @@ flowchart TD
 
 [16] Testcontainers. (n.d.). *Testcontainers for .NET*. https://dotnet.testcontainers.org/
 
-[17] Microsoft. (n.d.). *Tutorial: Analyze sentiment of website comments with binary classification in ML.NET*. Microsoft Learn. https://learn.microsoft.com/dotnet/machine-learning/tutorials/sentiment-analysis
+[17] Padhi, I., Schiff, Y., Melnyk, I., Rigotti, M., Mroueh, Y., Dognin, P., Ross, J., Nair, R., & Altman, E. (2021). Tabular transformers for modeling multivariate time series. *ICASSP 2021 – IEEE International Conference on Acoustics, Speech and Signal Processing*, 3565–3569. Data: IBM TabFormer, Apache-2.0. https://github.com/IBM/TabFormer; https://www.kaggle.com/datasets/ealtman2019/credit-card-transactions
 
-[18] Microsoft. (n.d.). *Re-train a model (ML.NET)*. Microsoft Learn. https://learn.microsoft.com/dotnet/machine-learning/how-to-guides/retrain-model-ml-net
+[18] Lopez-Rojas, E. A., Elmir, A., & Axelsson, S. (2016). PaySim: A financial mobile money simulator for fraud detection. *28th European Modeling and Simulation Symposium (EMSS)*, Larnaca, Cyprus. Data: CC BY-SA 4.0. https://www.kaggle.com/datasets/ealaxi/paysim1
 
-[19] Microsoft. (n.d.). *LbfgsLogisticRegressionBinaryTrainer class (ML.NET)*. Microsoft Learn. https://learn.microsoft.com/dotnet/api/microsoft.ml.trainers.lbfgslogisticregressionbinarytrainer
+[19] Halko, N., Martinsson, P.-G., & Tropp, J. A. (2011). Finding structure with randomness: Probabilistic algorithms for constructing approximate matrix decompositions. *SIAM Review, 53*(2), 217–288. https://doi.org/10.1137/090771806
 
-[20] Microsoft. (n.d.). *TextFeaturizingEstimator class (ML.NET)*. Microsoft Learn. https://learn.microsoft.com/dotnet/api/microsoft.ml.transforms.text.textfeaturizingestimator
-
-[21] Russell, D. (2023). *Demo: Sample ML code (Form1.cs) and BuildAndTrainModel()* [Course material]. PROG 2200 Advanced Topics in Programming, Nova Scotia Community College.
-
-[22] bwandowando. (2023). *Philippine FinTech Apple App Store Reviews* [Data set]. Kaggle. CC0: Public Domain. https://www.kaggle.com/datasets/bwandowando/philippine-fintech-apple-app-store-reviews
-
-[23] Padhi, I., Schiff, Y., Melnyk, I., Rigotti, M., Mroueh, Y., Dognin, P., Ross, J., Nair, R., & Altman, E. (2021). Tabular transformers for modeling multivariate time series. *ICASSP 2021 – IEEE International Conference on Acoustics, Speech and Signal Processing*, 3565–3569. Data: IBM TabFormer, Apache-2.0. https://github.com/IBM/TabFormer; https://www.kaggle.com/datasets/ealtman2019/credit-card-transactions
-
-[24] Lopez-Rojas, E. A., Elmir, A., & Axelsson, S. (2016). PaySim: A financial mobile money simulator for fraud detection. *28th European Modeling and Simulation Symposium (EMSS)*, Larnaca, Cyprus. Data: CC BY-SA 4.0. https://www.kaggle.com/datasets/ealaxi/paysim1
-
-[25] Halko, N., Martinsson, P.-G., & Tropp, J. A. (2011). Finding structure with randomness: Probabilistic algorithms for constructing approximate matrix decompositions. *SIAM Review, 53*(2), 217–288. https://doi.org/10.1137/090771806
-
-[26] Iglewicz, B., & Hoaglin, D. C. (1993). *How to detect and handle outliers* (ASQC Basic References in Quality Control, Vol. 16). ASQC Quality Press.
+[20] Iglewicz, B., & Hoaglin, D. C. (1993). *How to detect and handle outliers* (ASQC Basic References in Quality Control, Vol. 16). ASQC Quality Press.
