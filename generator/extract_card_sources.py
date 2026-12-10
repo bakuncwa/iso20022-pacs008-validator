@@ -17,10 +17,10 @@ import random
 from pathlib import Path
 
 SEED = 2026
-WINDOW_STEPS = 120  # PaySim steps are hours; 120 = the seed's 5-day window
-PAYSIM_ROWS = 240
+WINDOW_STEPS = 672  # PaySim steps are hours; 672 = the seed's 28-day window
+PAYSIM_ROWS = 2600
 MIN_AMOUNT = 1.00  # drop sub-unit TabFormer amounts
-PER_CLASS = {"approved": 40, "error": 24, "fraud": 12}
+PER_CLASS = {"approved": 600, "error": 140, "fraud": 40}
 MERCHANT_MCC = {
     "contoso": {"5651"},
     "fabrikam": {"5192", "5942"},

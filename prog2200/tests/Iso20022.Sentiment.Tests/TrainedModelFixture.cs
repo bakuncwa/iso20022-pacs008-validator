@@ -11,7 +11,7 @@ public sealed class TrainedModelFixture : IDisposable
         Report = new SentimentModelService(DataFile, ModelDirectory).TrainFromFile();
     }
 
-    public static string DataFile => Path.Combine(AppContext.BaseDirectory, "Data", SentimentDataSets.Yelp.FileName);
+    public static string DataFile => Path.Combine(AppContext.BaseDirectory, "Data", "fintech_reviews_clean.tsv");
 
     public string ModelDirectory { get; }
 

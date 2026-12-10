@@ -168,9 +168,47 @@ CREATE TABLE dbo.CARD_TRANSACTION (
 );
 CREATE INDEX IX_CARD_TRANSACTION_ReferenceId ON dbo.CARD_TRANSACTION (ReferenceId);
 CREATE INDEX IX_CARD_TRANSACTION_Merchant_Date ON dbo.CARD_TRANSACTION (MerchantId, BulkId);
+
+-- Export rows that failed a guardrail (R-CRD-01..11); RawLine is the line as delivered.
+CREATE TABLE dbo.CARD_TRANSACTION_QUARANTINE (
+    LineNumber INT            NOT NULL PRIMARY KEY,
+    UniqueId   NVARCHAR(32)   NULL,
+    CheckId    NVARCHAR(16)   NOT NULL,
+    Detail     NVARCHAR(256)  NOT NULL,
+    RawLine    NVARCHAR(MAX)  NOT NULL
+);
+
+-- Ground truth for the anomaly models: synthetic scenario rows (outage, card testing, refund wave).
+CREATE TABLE dbo.CARD_SCENARIO_LABEL (
+    UniqueId   NVARCHAR(32) NOT NULL PRIMARY KEY REFERENCES dbo.CARD_TRANSACTION (UniqueId),
+    ScenarioId NVARCHAR(32) NOT NULL
+);
+
+-- Model output per DB/PA row: PCA anomaly score and bank-decline probability.
+CREATE TABLE dbo.CARD_TRANSACTION_SCORE (
+    UniqueId               NVARCHAR(32) NOT NULL REFERENCES dbo.CARD_TRANSACTION (UniqueId),
+    ModelVersion           NVARCHAR(32) NOT NULL,
+    AnomalyScore           FLOAT        NOT NULL,
+    AnomalyFlag            BIT          NOT NULL,
+    BankDeclineProbability FLOAT        NOT NULL,
+    CONSTRAINT PK_CARD_TRANSACTION_SCORE PRIMARY KEY (UniqueId, ModelVersion)
+);
+
+-- Merchant-day rate alerts: one-tailed binomial test against the baseline, with robust z.
+CREATE TABLE dbo.CARD_MERCHANT_DAY_ALERT (
+    MerchantName NVARCHAR(64) NOT NULL,
+    Day          DATE         NOT NULL,
+    Kind         NVARCHAR(16) NOT NULL CHECK (Kind IN (N'BANK_DECLINE', N'GATEWAY_ERROR')),
+    Attempts     INT          NOT NULL,
+    Failures     INT          NOT NULL,
+    BaselineRate FLOAT        NOT NULL,
+    PValue       FLOAT        NOT NULL,
+    RobustZ      FLOAT        NOT NULL,
+    CONSTRAINT PK_CARD_MERCHANT_DAY_ALERT PRIMARY KEY (MerchantName, Day, Kind)
+);
 GO
 
--- One pacs.008 per merchant and currency: NetAmount = DB + CP - RF. Joins dbo.MESSAGE on MsgId or UETR.
+-- One pacs.008 per merchant, currency and week: NetAmount = DB + CP - RF. Joins dbo.MESSAGE on MsgId or UETR.
 CREATE TABLE dbo.CARD_SETTLEMENT (
     MsgId            NVARCHAR(35)  NOT NULL PRIMARY KEY,
     EndToEndId       NVARCHAR(35)  NOT NULL UNIQUE,
@@ -188,10 +226,13 @@ CREATE TABLE dbo.CARD_SETTLEMENT (
     CaptureAmount    DECIMAL(18,2) NOT NULL CHECK (CaptureAmount >= 0),
     RefundCount      INT           NOT NULL CHECK (RefundCount >= 0),
     RefundAmount     DECIMAL(18,2) NOT NULL CHECK (RefundAmount >= 0),
-    NetAmount        DECIMAL(18,2) NOT NULL CHECK (NetAmount > 0),
+    NetAmount        DECIMAL(18,2) NOT NULL,
     DebtorAgentBic   NVARCHAR(11)  NOT NULL,
     CreditorAgentBic NVARCHAR(11)  NOT NULL,
     FileName         NVARCHAR(64)  NOT NULL,
+    Status           NVARCHAR(8)   NOT NULL CHECK (Status IN (N'ACCEPTED', N'REJECTED')),
+    FailureCodes     NVARCHAR(64)  NULL,
+    CONSTRAINT CK_CARD_SETTLEMENT_Accepted CHECK (Status = N'REJECTED' OR (NetAmount > 0 AND FailureCodes IS NULL)),
     CONSTRAINT UQ_CARD_SETTLEMENT_Merchant UNIQUE (MerchantId, Currency, SettlementDate),
     CONSTRAINT CK_CARD_SETTLEMENT_Net CHECK (NetAmount = SalesAmount + CaptureAmount - RefundAmount),
     CONSTRAINT CK_CARD_SETTLEMENT_Window CHECK (WindowStart <= WindowEnd AND WindowEnd < SettlementDate),
