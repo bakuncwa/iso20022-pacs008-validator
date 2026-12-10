@@ -1,15 +1,15 @@
 namespace Iso20022.Sentiment.Tests;
 
-/// <summary>Part A: predicting the sentiment of a comment typed on the form.</summary>
+/// <summary>Prediction of a single comment.</summary>
 public class PredictionTests(TrainedModelFixture fixture) : IClassFixture<TrainedModelFixture>
 {
     private readonly SentimentModelService _service = new(TrainedModelFixture.DataFile, fixture.ModelDirectory);
 
     [Theory]
-    [InlineData("The food was amazing and the staff were so friendly.", true)]
-    [InlineData("Great service, delicious pasta, I will definitely be back!", true)]
-    [InlineData("The service was terrible and the food was cold.", false)]
-    [InlineData("Worst meal I have ever had, never coming back.", false)]
+    [InlineData("Cash in is fast and the fees are low.", true)]
+    [InlineData("Paying bills with this app is quick and easy, very convenient.", true)]
+    [InlineData("My card payment was declined twice and the money was still deducted.", false)]
+    [InlineData("The transfer failed and customer service never answered about my refund.", false)]
     public void ClassifiesClearCommentsCorrectly(string comment, bool expectedPositive)
     {
         var result = _service.Predict(comment);
@@ -39,6 +39,6 @@ public class PredictionTests(TrainedModelFixture fixture) : IClassFixture<Traine
     {
         var untrained = new SentimentModelService(TrainedModelFixture.DataFile, fixture.NewDirectory());
         Assert.False(untrained.IsTrained);
-        Assert.Throws<InvalidOperationException>(() => untrained.Predict("Nice place."));
+        Assert.Throws<InvalidOperationException>(() => untrained.Predict("Nice app."));
     }
 }

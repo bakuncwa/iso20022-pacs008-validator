@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Card gateway export guardrails, ML.NET anomaly and bank-decline models, merchant-day rate monitor, pacs.008 settlement checks.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Iso20022.Cards.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Iso20022.Core\Iso20022.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML" Version="5.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\generator\reference\card_transactions_raw.csv" Link="CardData\card_transactions_raw.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\generator\reference\card_ground_truth.csv" Link="CardData\card_ground_truth.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\generator\reference\card_settlements.csv" Link="CardData\card_settlements.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\generator\reference\bics_source.csv" Link="CardData\bics_source.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\generator\reference\bics_destination.csv" Link="CardData\bics_destination.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\generator\reference\card_settlements\*.xml" Link="CardData\card_settlements\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\schemas\*.xsd" Link="CardData\schemas\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

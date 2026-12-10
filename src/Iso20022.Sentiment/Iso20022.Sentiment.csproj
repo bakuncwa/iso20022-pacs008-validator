@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>PROG 2200 Assign #3: ML.NET sentiment analysis (train, evaluate, predict, warm-start retrain).</Description>
+    <Description>ML.NET sentiment model for card and payment comments: train, evaluate, predict, warm-start retrain.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,8 +13,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Cleaned UCI "Sentiment Labelled Sentences" (Yelp subset). Copied next to every app and test that references this library. -->
-    <None Include="Data\yelp_labelled_clean.tsv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Data\fintech_reviews_clean.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

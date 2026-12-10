@@ -1,6 +1,6 @@
 #nullable disable
 
-namespace Iso20022.Sentiment.WinForms
+namespace Iso20022.Sentiment.App
 {
     partial class MainForm
     {
@@ -27,23 +27,39 @@ namespace Iso20022.Sentiment.WinForms
         private void InitializeComponent()
         {
             components = new System.ComponentModel.Container();
+            tabMain = new TabControl();
+            pageCards = new TabPage();
+            pageSentiment = new TabPage();
+            btnCardRun = new Button();
+            txtCardSummary = new TextBox();
+            tabCards = new TabControl();
+            pageQuarantine = new TabPage();
+            dgvQuarantine = new DataGridView();
+            pageAnomalies = new TabPage();
+            dgvAnomalies = new DataGridView();
+            pageAlerts = new TabPage();
+            dgvAlerts = new DataGridView();
+            pageSettlements = new TabPage();
+            dgvSettlements = new DataGridView();
             grpModel = new GroupBox();
-            lblDataSet = new Label();
-            cboDataSet = new ComboBox();
             btnTrain = new Button();
             btnCompare = new Button();
             txtMetrics = new TextBox();
             grpPredict = new GroupBox();
             lblComment = new Label();
             txtComment = new TextBox();
-            btnGuess = new Button();
-            lblGuessCaption = new Label();
-            lblGuess = new Label();
+            btnPredict = new Button();
+            lblPredictionCaption = new Label();
+            lblPrediction = new Label();
             lblCertaintyCaption = new Label();
             lblCertainty = new Label();
             lblModelUsed = new Label();
+            lblScoreCaption = new Label();
+            lblScore = new Label();
+            lblEvaluationCaption = new Label();
+            lblEvaluation = new Label();
             grpRetrain = new GroupBox();
-            lblYourLabel = new Label();
+            lblLabel = new Label();
             rbPositive = new RadioButton();
             rbNegative = new RadioButton();
             lblWeight = new Label();
@@ -51,7 +67,6 @@ namespace Iso20022.Sentiment.WinForms
             lblWeightHint = new Label();
             btnRetrain = new Button();
             btnReset = new Button();
-            lblFeedback = new Label();
             tabResults = new TabControl();
             tabTrainers = new TabPage();
             dgvTrainers = new DataGridView();
@@ -62,6 +77,18 @@ namespace Iso20022.Sentiment.WinForms
             lblStatus = new ToolStripStatusLabel();
             progressBar = new ToolStripProgressBar();
             errorProvider = new ErrorProvider(components);
+            tabMain.SuspendLayout();
+            pageCards.SuspendLayout();
+            pageSentiment.SuspendLayout();
+            tabCards.SuspendLayout();
+            pageQuarantine.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvQuarantine).BeginInit();
+            pageAnomalies.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvAnomalies).BeginInit();
+            pageAlerts.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvAlerts).BeginInit();
+            pageSettlements.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvSettlements).BeginInit();
             grpModel.SuspendLayout();
             grpPredict.SuspendLayout();
             grpRetrain.SuspendLayout();
@@ -75,11 +102,186 @@ namespace Iso20022.Sentiment.WinForms
             ((System.ComponentModel.ISupportInitialize)errorProvider).BeginInit();
             SuspendLayout();
             //
+            // tabMain
+            //
+            tabMain.Controls.Add(pageCards);
+            tabMain.Controls.Add(pageSentiment);
+            tabMain.Dock = DockStyle.Fill;
+            tabMain.Location = new Point(0, 0);
+            tabMain.Name = "tabMain";
+            tabMain.SelectedIndex = 0;
+            tabMain.Size = new Size(1112, 728);
+            tabMain.TabIndex = 0;
+            //
+            // pageCards
+            //
+            pageCards.Controls.Add(btnCardRun);
+            pageCards.Controls.Add(txtCardSummary);
+            pageCards.Controls.Add(tabCards);
+            pageCards.Location = new Point(4, 24);
+            pageCards.Name = "pageCards";
+            pageCards.Size = new Size(1104, 700);
+            pageCards.TabIndex = 0;
+            pageCards.Text = "Cards";
+            pageCards.UseVisualStyleBackColor = true;
+            //
+            // btnCardRun
+            //
+            btnCardRun.Location = new Point(12, 12);
+            btnCardRun.Name = "btnCardRun";
+            btnCardRun.Size = new Size(150, 30);
+            btnCardRun.TabIndex = 0;
+            btnCardRun.Text = "&Run";
+            btnCardRun.UseVisualStyleBackColor = true;
+            btnCardRun.Click += btnCardRun_Click;
+            //
+            // txtCardSummary
+            //
+            txtCardSummary.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
+            txtCardSummary.BackColor = SystemColors.Window;
+            txtCardSummary.Font = new Font("Consolas", 8.25F);
+            txtCardSummary.Location = new Point(12, 50);
+            txtCardSummary.Multiline = true;
+            txtCardSummary.Name = "txtCardSummary";
+            txtCardSummary.ReadOnly = true;
+            txtCardSummary.ScrollBars = ScrollBars.Both;
+            txtCardSummary.Size = new Size(500, 638);
+            txtCardSummary.TabIndex = 1;
+            txtCardSummary.WordWrap = false;
+            //
+            // tabCards
+            //
+            tabCards.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            tabCards.Controls.Add(pageQuarantine);
+            tabCards.Controls.Add(pageAnomalies);
+            tabCards.Controls.Add(pageAlerts);
+            tabCards.Controls.Add(pageSettlements);
+            tabCards.Location = new Point(524, 12);
+            tabCards.Name = "tabCards";
+            tabCards.SelectedIndex = 0;
+            tabCards.Size = new Size(580, 684);
+            tabCards.TabIndex = 2;
+            //
+            // pageQuarantine
+            //
+            pageQuarantine.Controls.Add(dgvQuarantine);
+            pageQuarantine.Location = new Point(4, 24);
+            pageQuarantine.Name = "pageQuarantine";
+            pageQuarantine.Padding = new Padding(3);
+            pageQuarantine.Size = new Size(572, 656);
+            pageQuarantine.TabIndex = 0;
+            pageQuarantine.Text = "Quarantine";
+            pageQuarantine.UseVisualStyleBackColor = true;
+            //
+            // dgvQuarantine
+            //
+            dgvQuarantine.AllowUserToAddRows = false;
+            dgvQuarantine.AllowUserToDeleteRows = false;
+            dgvQuarantine.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvQuarantine.BackgroundColor = SystemColors.Window;
+            dgvQuarantine.Dock = DockStyle.Fill;
+            dgvQuarantine.Location = new Point(3, 3);
+            dgvQuarantine.Name = "dgvQuarantine";
+            dgvQuarantine.ReadOnly = true;
+            dgvQuarantine.RowHeadersVisible = false;
+            dgvQuarantine.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgvQuarantine.Size = new Size(566, 650);
+            dgvQuarantine.TabIndex = 0;
+            //
+            // pageAnomalies
+            //
+            pageAnomalies.Controls.Add(dgvAnomalies);
+            pageAnomalies.Location = new Point(4, 24);
+            pageAnomalies.Name = "pageAnomalies";
+            pageAnomalies.Padding = new Padding(3);
+            pageAnomalies.Size = new Size(572, 656);
+            pageAnomalies.TabIndex = 1;
+            pageAnomalies.Text = "Anomalies";
+            pageAnomalies.UseVisualStyleBackColor = true;
+            //
+            // dgvAnomalies
+            //
+            dgvAnomalies.AllowUserToAddRows = false;
+            dgvAnomalies.AllowUserToDeleteRows = false;
+            dgvAnomalies.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvAnomalies.BackgroundColor = SystemColors.Window;
+            dgvAnomalies.Dock = DockStyle.Fill;
+            dgvAnomalies.Location = new Point(3, 3);
+            dgvAnomalies.Name = "dgvAnomalies";
+            dgvAnomalies.ReadOnly = true;
+            dgvAnomalies.RowHeadersVisible = false;
+            dgvAnomalies.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgvAnomalies.Size = new Size(566, 650);
+            dgvAnomalies.TabIndex = 0;
+            //
+            // pageAlerts
+            //
+            pageAlerts.Controls.Add(dgvAlerts);
+            pageAlerts.Location = new Point(4, 24);
+            pageAlerts.Name = "pageAlerts";
+            pageAlerts.Padding = new Padding(3);
+            pageAlerts.Size = new Size(572, 656);
+            pageAlerts.TabIndex = 2;
+            pageAlerts.Text = "Alerts";
+            pageAlerts.UseVisualStyleBackColor = true;
+            //
+            // dgvAlerts
+            //
+            dgvAlerts.AllowUserToAddRows = false;
+            dgvAlerts.AllowUserToDeleteRows = false;
+            dgvAlerts.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvAlerts.BackgroundColor = SystemColors.Window;
+            dgvAlerts.Dock = DockStyle.Fill;
+            dgvAlerts.Location = new Point(3, 3);
+            dgvAlerts.Name = "dgvAlerts";
+            dgvAlerts.ReadOnly = true;
+            dgvAlerts.RowHeadersVisible = false;
+            dgvAlerts.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgvAlerts.Size = new Size(566, 650);
+            dgvAlerts.TabIndex = 0;
+            //
+            // pageSettlements
+            //
+            pageSettlements.Controls.Add(dgvSettlements);
+            pageSettlements.Location = new Point(4, 24);
+            pageSettlements.Name = "pageSettlements";
+            pageSettlements.Padding = new Padding(3);
+            pageSettlements.Size = new Size(572, 656);
+            pageSettlements.TabIndex = 3;
+            pageSettlements.Text = "Settlements";
+            pageSettlements.UseVisualStyleBackColor = true;
+            //
+            // dgvSettlements
+            //
+            dgvSettlements.AllowUserToAddRows = false;
+            dgvSettlements.AllowUserToDeleteRows = false;
+            dgvSettlements.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvSettlements.BackgroundColor = SystemColors.Window;
+            dgvSettlements.Dock = DockStyle.Fill;
+            dgvSettlements.Location = new Point(3, 3);
+            dgvSettlements.Name = "dgvSettlements";
+            dgvSettlements.ReadOnly = true;
+            dgvSettlements.RowHeadersVisible = false;
+            dgvSettlements.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgvSettlements.Size = new Size(566, 650);
+            dgvSettlements.TabIndex = 0;
+            //
+            // pageSentiment
+            //
+            pageSentiment.Controls.Add(grpModel);
+            pageSentiment.Controls.Add(grpPredict);
+            pageSentiment.Controls.Add(grpRetrain);
+            pageSentiment.Controls.Add(tabResults);
+            pageSentiment.Location = new Point(4, 24);
+            pageSentiment.Name = "pageSentiment";
+            pageSentiment.Size = new Size(1104, 700);
+            pageSentiment.TabIndex = 1;
+            pageSentiment.Text = "Sentiment";
+            pageSentiment.UseVisualStyleBackColor = true;
+            //
             // grpModel
             //
             grpModel.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
-            grpModel.Controls.Add(lblDataSet);
-            grpModel.Controls.Add(cboDataSet);
             grpModel.Controls.Add(btnTrain);
             grpModel.Controls.Add(btnCompare);
             grpModel.Controls.Add(txtMetrics);
@@ -88,43 +290,24 @@ namespace Iso20022.Sentiment.WinForms
             grpModel.Size = new Size(500, 300);
             grpModel.TabIndex = 0;
             grpModel.TabStop = false;
-            grpModel.Text = "1. Model: initialize, train and evaluate from a data file (Part A)";
-            //
-            // lblDataSet
-            //
-            lblDataSet.AutoSize = true;
-            lblDataSet.Location = new Point(12, 27);
-            lblDataSet.Name = "lblDataSet";
-            lblDataSet.Size = new Size(54, 15);
-            lblDataSet.TabIndex = 0;
-            lblDataSet.Text = "&Data set:";
-            //
-            // cboDataSet
-            //
-            cboDataSet.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            cboDataSet.DropDownStyle = ComboBoxStyle.DropDownList;
-            cboDataSet.Location = new Point(80, 23);
-            cboDataSet.Name = "cboDataSet";
-            cboDataSet.Size = new Size(408, 23);
-            cboDataSet.TabIndex = 1;
-            cboDataSet.SelectionChangeCommitted += cboDataSet_SelectionChangeCommitted;
+            grpModel.Text = "Model";
             //
             // btnTrain
             //
-            btnTrain.Location = new Point(12, 54);
+            btnTrain.Location = new Point(12, 24);
             btnTrain.Name = "btnTrain";
             btnTrain.Size = new Size(150, 30);
-            btnTrain.TabIndex = 2;
+            btnTrain.TabIndex = 0;
             btnTrain.Text = "&Train && Evaluate";
             btnTrain.UseVisualStyleBackColor = true;
             btnTrain.Click += btnTrain_Click;
             //
             // btnCompare
             //
-            btnCompare.Location = new Point(168, 54);
+            btnCompare.Location = new Point(168, 24);
             btnCompare.Name = "btnCompare";
             btnCompare.Size = new Size(150, 30);
-            btnCompare.TabIndex = 3;
+            btnCompare.TabIndex = 1;
             btnCompare.Text = "&Compare Trainers";
             btnCompare.UseVisualStyleBackColor = true;
             btnCompare.Click += btnCompare_Click;
@@ -134,13 +317,13 @@ namespace Iso20022.Sentiment.WinForms
             txtMetrics.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             txtMetrics.BackColor = SystemColors.Window;
             txtMetrics.Font = new Font("Consolas", 8.25F);
-            txtMetrics.Location = new Point(12, 92);
+            txtMetrics.Location = new Point(12, 62);
             txtMetrics.Multiline = true;
             txtMetrics.Name = "txtMetrics";
             txtMetrics.ReadOnly = true;
             txtMetrics.ScrollBars = ScrollBars.Both;
-            txtMetrics.Size = new Size(476, 196);
-            txtMetrics.TabIndex = 4;
+            txtMetrics.Size = new Size(476, 226);
+            txtMetrics.TabIndex = 2;
             txtMetrics.WordWrap = false;
             //
             // grpPredict
@@ -148,18 +331,22 @@ namespace Iso20022.Sentiment.WinForms
             grpPredict.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             grpPredict.Controls.Add(lblComment);
             grpPredict.Controls.Add(txtComment);
-            grpPredict.Controls.Add(btnGuess);
-            grpPredict.Controls.Add(lblGuessCaption);
-            grpPredict.Controls.Add(lblGuess);
+            grpPredict.Controls.Add(btnPredict);
+            grpPredict.Controls.Add(lblPredictionCaption);
+            grpPredict.Controls.Add(lblPrediction);
             grpPredict.Controls.Add(lblCertaintyCaption);
             grpPredict.Controls.Add(lblCertainty);
             grpPredict.Controls.Add(lblModelUsed);
+            grpPredict.Controls.Add(lblScoreCaption);
+            grpPredict.Controls.Add(lblScore);
+            grpPredict.Controls.Add(lblEvaluationCaption);
+            grpPredict.Controls.Add(lblEvaluation);
             grpPredict.Location = new Point(12, 318);
             grpPredict.Name = "grpPredict";
-            grpPredict.Size = new Size(500, 170);
+            grpPredict.Size = new Size(500, 212);
             grpPredict.TabIndex = 1;
             grpPredict.TabStop = false;
-            grpPredict.Text = "2. Predict the sentiment of a comment (Part A)";
+            grpPredict.Text = "Prediction";
             //
             // lblComment
             //
@@ -181,34 +368,34 @@ namespace Iso20022.Sentiment.WinForms
             txtComment.TabIndex = 1;
             txtComment.TextChanged += txtComment_TextChanged;
             //
-            // btnGuess
+            // btnPredict
             //
-            btnGuess.Location = new Point(12, 114);
-            btnGuess.Name = "btnGuess";
-            btnGuess.Size = new Size(100, 30);
-            btnGuess.TabIndex = 2;
-            btnGuess.Text = "&Guess";
-            btnGuess.UseVisualStyleBackColor = true;
-            btnGuess.Click += btnGuess_Click;
+            btnPredict.Location = new Point(12, 114);
+            btnPredict.Name = "btnPredict";
+            btnPredict.Size = new Size(100, 30);
+            btnPredict.TabIndex = 2;
+            btnPredict.Text = "&Predict";
+            btnPredict.UseVisualStyleBackColor = true;
+            btnPredict.Click += btnPredict_Click;
             //
-            // lblGuessCaption
+            // lblPredictionCaption
             //
-            lblGuessCaption.AutoSize = true;
-            lblGuessCaption.Location = new Point(124, 112);
-            lblGuessCaption.Name = "lblGuessCaption";
-            lblGuessCaption.Size = new Size(65, 15);
-            lblGuessCaption.TabIndex = 3;
-            lblGuessCaption.Text = "Prediction:";
+            lblPredictionCaption.AutoSize = true;
+            lblPredictionCaption.Location = new Point(124, 112);
+            lblPredictionCaption.Name = "lblPredictionCaption";
+            lblPredictionCaption.Size = new Size(65, 15);
+            lblPredictionCaption.TabIndex = 3;
+            lblPredictionCaption.Text = "Sentiment:";
             //
-            // lblGuess
+            // lblPrediction
             //
-            lblGuess.AutoSize = true;
-            lblGuess.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblGuess.Location = new Point(200, 112);
-            lblGuess.Name = "lblGuess";
-            lblGuess.Size = new Size(15, 15);
-            lblGuess.TabIndex = 4;
-            lblGuess.Text = "–";
+            lblPrediction.AutoSize = true;
+            lblPrediction.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblPrediction.Location = new Point(200, 112);
+            lblPrediction.Name = "lblPrediction";
+            lblPrediction.Size = new Size(15, 15);
+            lblPrediction.TabIndex = 4;
+            lblPrediction.Text = "–";
             //
             // lblCertaintyCaption
             //
@@ -238,10 +425,46 @@ namespace Iso20022.Sentiment.WinForms
             lblModelUsed.TabIndex = 7;
             lblModelUsed.Text = "Model: –";
             //
+            // lblScoreCaption
+            //
+            lblScoreCaption.AutoSize = true;
+            lblScoreCaption.Location = new Point(124, 156);
+            lblScoreCaption.Name = "lblScoreCaption";
+            lblScoreCaption.Size = new Size(39, 15);
+            lblScoreCaption.TabIndex = 8;
+            lblScoreCaption.Text = "Score:";
+            //
+            // lblScore
+            //
+            lblScore.AutoSize = true;
+            lblScore.Location = new Point(200, 156);
+            lblScore.Name = "lblScore";
+            lblScore.Size = new Size(12, 15);
+            lblScore.TabIndex = 9;
+            lblScore.Text = "–";
+            //
+            // lblEvaluationCaption
+            //
+            lblEvaluationCaption.AutoSize = true;
+            lblEvaluationCaption.Location = new Point(12, 184);
+            lblEvaluationCaption.Name = "lblEvaluationCaption";
+            lblEvaluationCaption.Size = new Size(65, 15);
+            lblEvaluationCaption.TabIndex = 10;
+            lblEvaluationCaption.Text = "Evaluation:";
+            //
+            // lblEvaluation
+            //
+            lblEvaluation.AutoSize = true;
+            lblEvaluation.Location = new Point(124, 184);
+            lblEvaluation.Name = "lblEvaluation";
+            lblEvaluation.Size = new Size(12, 15);
+            lblEvaluation.TabIndex = 11;
+            lblEvaluation.Text = "–";
+            //
             // grpRetrain
             //
             grpRetrain.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            grpRetrain.Controls.Add(lblYourLabel);
+            grpRetrain.Controls.Add(lblLabel);
             grpRetrain.Controls.Add(rbPositive);
             grpRetrain.Controls.Add(rbNegative);
             grpRetrain.Controls.Add(lblWeight);
@@ -249,22 +472,21 @@ namespace Iso20022.Sentiment.WinForms
             grpRetrain.Controls.Add(lblWeightHint);
             grpRetrain.Controls.Add(btnRetrain);
             grpRetrain.Controls.Add(btnReset);
-            grpRetrain.Controls.Add(lblFeedback);
-            grpRetrain.Location = new Point(12, 494);
+            grpRetrain.Location = new Point(12, 536);
             grpRetrain.Name = "grpRetrain";
-            grpRetrain.Size = new Size(500, 190);
+            grpRetrain.Size = new Size(500, 140);
             grpRetrain.TabIndex = 2;
             grpRetrain.TabStop = false;
-            grpRetrain.Text = "3. Retrain the model with your own label for the comment (Part B)";
+            grpRetrain.Text = "Retraining";
             //
-            // lblYourLabel
+            // lblLabel
             //
-            lblYourLabel.AutoSize = true;
-            lblYourLabel.Location = new Point(12, 28);
-            lblYourLabel.Name = "lblYourLabel";
-            lblYourLabel.Size = new Size(165, 15);
-            lblYourLabel.TabIndex = 0;
-            lblYourLabel.Text = "Your label for the comment:";
+            lblLabel.AutoSize = true;
+            lblLabel.Location = new Point(12, 28);
+            lblLabel.Name = "lblLabel";
+            lblLabel.Size = new Size(38, 15);
+            lblLabel.TabIndex = 0;
+            lblLabel.Text = "Label:";
             //
             // rbPositive
             //
@@ -274,7 +496,7 @@ namespace Iso20022.Sentiment.WinForms
             rbPositive.Size = new Size(68, 19);
             rbPositive.TabIndex = 1;
             rbPositive.TabStop = true;
-            rbPositive.Text = "&Positive";
+            rbPositive.Text = "P&ositive";
             rbPositive.UseVisualStyleBackColor = true;
             rbPositive.CheckedChanged += rbLabel_CheckedChanged;
             //
@@ -295,9 +517,9 @@ namespace Iso20022.Sentiment.WinForms
             lblWeight.AutoSize = true;
             lblWeight.Location = new Point(12, 60);
             lblWeight.Name = "lblWeight";
-            lblWeight.Size = new Size(100, 15);
+            lblWeight.Size = new Size(48, 15);
             lblWeight.TabIndex = 3;
-            lblWeight.Text = "&Feedback weight:";
+            lblWeight.Text = "&Weight:";
             //
             // nudWeight
             //
@@ -315,7 +537,7 @@ namespace Iso20022.Sentiment.WinForms
             lblWeightHint.Name = "lblWeightHint";
             lblWeightHint.Size = new Size(212, 32);
             lblWeightHint.TabIndex = 5;
-            lblWeightHint.Text = "how many training rows each of your labelled comments counts as";
+            lblWeightHint.Text = "rows per comment";
             //
             // btnRetrain
             //
@@ -323,7 +545,7 @@ namespace Iso20022.Sentiment.WinForms
             btnRetrain.Name = "btnRetrain";
             btnRetrain.Size = new Size(150, 30);
             btnRetrain.TabIndex = 6;
-            btnRetrain.Text = "&Retrain Model";
+            btnRetrain.Text = "&Retrain";
             btnRetrain.UseVisualStyleBackColor = true;
             btnRetrain.Click += btnRetrain_Click;
             //
@@ -333,17 +555,9 @@ namespace Iso20022.Sentiment.WinForms
             btnReset.Name = "btnReset";
             btnReset.Size = new Size(150, 30);
             btnReset.TabIndex = 7;
-            btnReset.Text = "Re&set to Original";
+            btnReset.Text = "Re&set";
             btnReset.UseVisualStyleBackColor = true;
             btnReset.Click += btnReset_Click;
-            //
-            // lblFeedback
-            //
-            lblFeedback.Location = new Point(12, 134);
-            lblFeedback.Name = "lblFeedback";
-            lblFeedback.Size = new Size(476, 44);
-            lblFeedback.TabIndex = 8;
-            lblFeedback.Text = "Labelled comments: 0. Predictions use the original model.";
             //
             // tabResults
             //
@@ -353,7 +567,7 @@ namespace Iso20022.Sentiment.WinForms
             tabResults.Location = new Point(524, 12);
             tabResults.Name = "tabResults";
             tabResults.SelectedIndex = 0;
-            tabResults.Size = new Size(564, 672);
+            tabResults.Size = new Size(568, 684);
             tabResults.TabIndex = 3;
             //
             // tabTrainers
@@ -391,7 +605,7 @@ namespace Iso20022.Sentiment.WinForms
             tabParameters.Padding = new Padding(3);
             tabParameters.Size = new Size(556, 644);
             tabParameters.TabIndex = 1;
-            tabParameters.Text = "Parameter comparison (Part B)";
+            tabParameters.Text = "Parameter comparison";
             tabParameters.UseVisualStyleBackColor = true;
             //
             // dgvWeights
@@ -421,15 +635,14 @@ namespace Iso20022.Sentiment.WinForms
             txtComparison.ScrollBars = ScrollBars.Both;
             txtComparison.Size = new Size(550, 200);
             txtComparison.TabIndex = 0;
-            txtComparison.Text = "Retrain the model (Part B) to compare its parameters with the original model.";
             txtComparison.WordWrap = false;
             //
             // statusStrip
             //
             statusStrip.Items.AddRange(new ToolStripItem[] { lblStatus, progressBar });
-            statusStrip.Location = new Point(0, 694);
+            statusStrip.Location = new Point(0, 728);
             statusStrip.Name = "statusStrip";
-            statusStrip.Size = new Size(1100, 22);
+            statusStrip.Size = new Size(1112, 22);
             statusStrip.TabIndex = 4;
             //
             // lblStatus
@@ -454,20 +667,29 @@ namespace Iso20022.Sentiment.WinForms
             //
             // MainForm
             //
-            AcceptButton = btnGuess;
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1100, 716);
-            Controls.Add(grpModel);
-            Controls.Add(grpPredict);
-            Controls.Add(grpRetrain);
-            Controls.Add(tabResults);
+            ClientSize = new Size(1112, 750);
+            Controls.Add(tabMain);
             Controls.Add(statusStrip);
-            MinimumSize = new Size(1000, 755);
+            MinimumSize = new Size(1020, 789);
             Name = "MainForm";
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "Sentiment Analysis with ML.NET (PROG 2200 Assign #3)";
+            Text = "ISO 20022 Payments";
             Load += MainForm_Load;
+            tabMain.ResumeLayout(false);
+            pageCards.ResumeLayout(false);
+            pageCards.PerformLayout();
+            pageSentiment.ResumeLayout(false);
+            tabCards.ResumeLayout(false);
+            pageQuarantine.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)dgvQuarantine).EndInit();
+            pageAnomalies.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)dgvAnomalies).EndInit();
+            pageAlerts.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)dgvAlerts).EndInit();
+            pageSettlements.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)dgvSettlements).EndInit();
             grpModel.ResumeLayout(false);
             grpModel.PerformLayout();
             grpPredict.ResumeLayout(false);
@@ -490,23 +712,39 @@ namespace Iso20022.Sentiment.WinForms
 
         #endregion
 
+        private TabControl tabMain;
+        private TabPage pageCards;
+        private TabPage pageSentiment;
+        private Button btnCardRun;
+        private TextBox txtCardSummary;
+        private TabControl tabCards;
+        private TabPage pageQuarantine;
+        private DataGridView dgvQuarantine;
+        private TabPage pageAnomalies;
+        private DataGridView dgvAnomalies;
+        private TabPage pageAlerts;
+        private DataGridView dgvAlerts;
+        private TabPage pageSettlements;
+        private DataGridView dgvSettlements;
         private GroupBox grpModel;
-        private Label lblDataSet;
-        private ComboBox cboDataSet;
         private Button btnTrain;
         private Button btnCompare;
         private TextBox txtMetrics;
         private GroupBox grpPredict;
         private Label lblComment;
         private TextBox txtComment;
-        private Button btnGuess;
-        private Label lblGuessCaption;
-        private Label lblGuess;
+        private Button btnPredict;
+        private Label lblPredictionCaption;
+        private Label lblPrediction;
         private Label lblCertaintyCaption;
         private Label lblCertainty;
         private Label lblModelUsed;
+        private Label lblScoreCaption;
+        private Label lblScore;
+        private Label lblEvaluationCaption;
+        private Label lblEvaluation;
         private GroupBox grpRetrain;
-        private Label lblYourLabel;
+        private Label lblLabel;
         private RadioButton rbPositive;
         private RadioButton rbNegative;
         private Label lblWeight;
@@ -514,7 +752,6 @@ namespace Iso20022.Sentiment.WinForms
         private Label lblWeightHint;
         private Button btnRetrain;
         private Button btnReset;
-        private Label lblFeedback;
         private TabControl tabResults;
         private TabPage tabTrainers;
         private DataGridView dgvTrainers;
