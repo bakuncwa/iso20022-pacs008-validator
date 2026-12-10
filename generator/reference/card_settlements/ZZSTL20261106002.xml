@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<RequestPayload>
+<h:AppHdr xmlns:h="urn:iso:std:iso:20022:tech:xsd:head.001.001.02">
+    <h:Fr><h:FIId><h:FinInstnId><h:BICFI>ZZSBIE22</h:BICFI></h:FinInstnId></h:FIId></h:Fr>
+    <h:To><h:FIId><h:FinInstnId><h:BICFI>ZZDBIE22</h:BICFI></h:FinInstnId></h:FIId></h:To>
+    <h:BizMsgIdr>ZZSTL20261106002</h:BizMsgIdr>
+    <h:MsgDefIdr>pacs.008.001.08</h:MsgDefIdr>
+    <h:BizSvc>swift.cbprplus.01</h:BizSvc>
+    <h:CreDt>2026-11-06T06:00:00.000+00:00</h:CreDt>
+</h:AppHdr>
+<Doc:Document xmlns:Doc="urn:iso:std:iso:20022:tech:xsd:pacs.008.001.08">
+    <Doc:FIToFICstmrCdtTrf>
+        <Doc:GrpHdr>
+            <Doc:MsgId>ZZSTL20261106002</Doc:MsgId>
+            <Doc:CreDtTm>2026-11-06T06:00:00.000+00:00</Doc:CreDtTm>
+            <Doc:NbOfTxs>1</Doc:NbOfTxs>
+            <Doc:SttlmInf>
+                <Doc:SttlmMtd>INDA</Doc:SttlmMtd>
+            </Doc:SttlmInf>
+        </Doc:GrpHdr>
+        <Doc:CdtTrfTxInf>
+            <Doc:PmtId>
+                <Doc:InstrId>ZZSTL20261106002</Doc:InstrId>
+                <Doc:EndToEndId>CARDSTL-20261106-8A8C220F</Doc:EndToEndId>
+                <Doc:UETR>5f114d46-6c95-4441-a356-3bf79e7d4c89</Doc:UETR>
+            </Doc:PmtId>
+            <Doc:PmtTpInf>
+                <Doc:CtgyPurp>
+                    <Doc:Cd>SUPP</Doc:Cd>
+                </Doc:CtgyPurp>
+            </Doc:PmtTpInf>
+            <Doc:IntrBkSttlmAmt Ccy="EUR">21.57</Doc:IntrBkSttlmAmt>
+            <Doc:IntrBkSttlmDt>2026-11-06</Doc:IntrBkSttlmDt>
+            <Doc:ChrgBr>SHAR</Doc:ChrgBr>
+            <Doc:InstgAgt><Doc:FinInstnId><Doc:BICFI>ZZSBIE22</Doc:BICFI></Doc:FinInstnId></Doc:InstgAgt>
+            <Doc:InstdAgt><Doc:FinInstnId><Doc:BICFI>ZZDBIE22</Doc:BICFI></Doc:FinInstnId></Doc:InstdAgt>
+            <Doc:Dbtr>
+                <Doc:Nm>ZZ DEMO ACQUIRING IE</Doc:Nm>
+                <Doc:PstlAdr><Doc:TwnNm>DUBLIN</Doc:TwnNm><Doc:Ctry>IE</Doc:Ctry></Doc:PstlAdr>
+            </Doc:Dbtr>
+            <Doc:DbtrAcct>
+                <Doc:Id><Doc:IBAN>IE94ZZSB93000051106350</Doc:IBAN></Doc:Id>
+                <Doc:Ccy>EUR</Doc:Ccy>
+            </Doc:DbtrAcct>
+            <Doc:DbtrAgt><Doc:FinInstnId><Doc:BICFI>ZZSBIE22</Doc:BICFI></Doc:FinInstnId></Doc:DbtrAgt>
+            <Doc:CdtrAgt><Doc:FinInstnId><Doc:BICFI>ZZDBIE22</Doc:BICFI></Doc:FinInstnId></Doc:CdtrAgt>
+            <Doc:Cdtr>
+                <Doc:Nm>FABRIKAM BOOKS</Doc:Nm>
+                <Doc:PstlAdr><Doc:TwnNm>DUBLIN</Doc:TwnNm><Doc:Ctry>IE</Doc:Ctry></Doc:PstlAdr>
+            </Doc:Cdtr>
+            <Doc:CdtrAcct>
+                <Doc:Id><Doc:IBAN>IE27ZZDB93000092803548</Doc:IBAN></Doc:Id>
+                <Doc:Ccy>EUR</Doc:Ccy>
+            </Doc:CdtrAcct>
+            <Doc:RmtInf>
+                <Doc:Ustrd>Card settlement 2026-11-02 to 2026-11-05: 1 sales, 0 captures, 0 refunds</Doc:Ustrd>
+            </Doc:RmtInf>
+        </Doc:CdtTrfTxInf>
+    </Doc:FIToFICstmrCdtTrf>
+</Doc:Document>
+</RequestPayload>
