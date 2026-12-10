@@ -488,3 +488,6 @@ data/
 *.xlsx.tmp
 .DS_Store
 BenchmarkDotNet.Artifacts/
+
+# Sentiment data files ship with the app (the data/ rule above matches Data/ on case-insensitive file systems).
+!src/Iso20022.Sentiment/Data/
