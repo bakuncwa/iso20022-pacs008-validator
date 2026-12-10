@@ -51,9 +51,9 @@ db-init:
 db-down:
 	docker compose down
 
-# Payment sentiment model. The app runs on Windows only; the tests run anywhere.
+# PROG 2200 payment sentiment model (prog2200/). The app runs on Windows only; the tests run anywhere.
 sentiment-test:
-	dotnet test tests/Iso20022.Sentiment.Tests
+	dotnet test prog2200/tests/Iso20022.Sentiment.Tests
 
 sentiment-app:
-	dotnet run --project src/Iso20022.Sentiment.App
+	dotnet run --project prog2200/src/Iso20022.Sentiment.App
