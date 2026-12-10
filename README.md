@@ -19,7 +19,7 @@ The project mirrors how banks and payment processors check ISO 20022 messages be
 | **Storage** | Azure Blob Storage (raw and injected XML), Azure SQL Database (runs, results, tests) |
 | **Secrets** | Azure Key Vault |
 | **Testing** | xUnit, Reqnroll (BDD, behaviour-driven development), Testcontainers, BenchmarkDotNet, NBomber, OWASP ZAP |
-| **CI/CD & Security Scanning** | GitHub Actions: `ci` builds and tests every push and pull request; `codeql` runs CodeQL static analysis (security-extended queries) on C#; Dependabot opens weekly grouped NuGet and Actions updates |
+| **CI/CD & Security Scanning** | GitHub Actions: `ci` builds and tests every push and pull request; `codeql` runs CodeQL static analysis (security-extended queries) on C# |
 | **Reporting** | Power BI Desktop (Power BI Service if a licence is available) |
 | **Anomaly Scoring** | ML.NET (randomized PCA anomaly detection on rule-valid messages), `Microsoft.Extensions.ML` `PredictionEnginePool` |
 | **Card Monitoring** | Card export guardrails, ML.NET randomized PCA anomaly score and L-BFGS bank-decline model, binomial merchant-day monitor, weekly pacs.008 settlement checks |
@@ -118,6 +118,11 @@ erDiagram
     REQUIREMENT ||--o{ TEST_CASE : "verified by"
     TEST_CASE ||--o{ TEST_EXECUTION : "executed as"
     TEST_EXECUTION ||--o{ DEFECT : raises
+    MODEL_VERSION ||--o{ ANOMALY_SCORE : "scores with"
+    MODEL_VERSION |o--o{ MODEL_VERSION : "warm-starts"
+    MODEL_VERSION ||--o{ MODEL_ARTIFACT : "archived as"
+    MODEL_VERSION ||--o{ MODEL_EVALUATION : "evaluated by"
+    MODEL_VERSION ||--o{ MODEL_AUDIT_TRAIL : "audited in"
 
     RUN {
         string RunId PK
@@ -196,7 +201,46 @@ erDiagram
         string Severity
         string Status
     }
+    MODEL_VERSION {
+        string ModelVersion PK
+        string ModelType
+        int VersionNumber
+        string ParentVersion FK
+        string Algorithm
+        string DataSha256
+        string Status
+        datetime CreatedAt
+        string Report
+    }
+    MODEL_ARTIFACT {
+        string ModelVersion PK, FK
+        string FileName PK
+        string Sha256
+        long Bytes
+    }
+    MODEL_EVALUATION {
+        string ModelVersion PK, FK
+        string Metric PK
+        float Value
+    }
+    MODEL_AUDIT_TRAIL {
+        long AuditId PK
+        string ModelVersion FK
+        string Action
+        datetime OccurredAt
+        string Actor
+        string Detail
+    }
 ```
+
+Model registry (`sql/05_model_registry.sql`; the client keeps the same tables in a local SQLite file, `Registry/model-registry.db`):
+
+| Table | Content |
+|---|---|
+| `MODEL_VERSION` | One row per trained model (`sentiment-v{n}`, `card-v{n}`); `ParentVersion` links a retrained model to its warm-start source; one `ACTIVE` version per type |
+| `MODEL_ARTIFACT` | Archived model files under `Registry/archive/{ModelVersion}/` with SHA-256, verified when a version is viewed |
+| `MODEL_EVALUATION` | Test metrics per version (Accuracy, AUC, F1, …; `Anomaly.AUC`, `Decline.AUC`, …) |
+| `MODEL_AUDIT_TRAIL` | Append-only: `TRAIN`, `RETRAIN`, `RESET`, `RUN`, `REGISTER`, `ARCHIVE`, `ACTIVATE` |
 
 `LOAD_TEST_RESULT` (scenario, requests per second, p50/p95/p99 latency, error rate) and `SECURITY_FINDING` (scan date, OWASP category, severity, endpoint, status) are stored alongside and joined to test cases by `TestCaseId`.
 
@@ -482,12 +526,13 @@ iso20022-pacs008-validator/
 │   ├── Iso20022.Injector/          # defect injector + ground-truth writer
 │   ├── Iso20022.Anomaly/           # ML.NET feature pipeline, training and scoring
 │   ├── Iso20022.Cards/             # card export guardrails, anomaly/decline models, merchant-day monitor, settlement checks
+│   ├── Iso20022.ModelRegistry/     # model versions, archive and audit trail (SQLite; Azure SQL form in sql/05)
 │   ├── Iso20022.Worker/            # Channels pipeline: reader → XSD → rules → anomaly scorer → writer
 │   └── Iso20022.Api/               # ASP.NET Core API
 ├── tests/
 │   ├── Iso20022.Rules.Tests/       # xUnit unit tests per rule
 │   ├── Iso20022.Anomaly.Tests/     # feature extraction and scoring tests
-│   ├── Iso20022.Cards.Tests/       # guardrails vs ground truth, models, monitor, settlements
+│   ├── Iso20022.Cards.Tests/       # guardrails vs ground truth, models, monitor, settlements, registry
 │   ├── Iso20022.Integration.Tests/ # Testcontainers end-to-end tests
 │   ├── Iso20022.Specs/             # Reqnroll Given/When/Then scenarios
 │   ├── Iso20022.Benchmarks/        # BenchmarkDotNet
@@ -834,6 +879,8 @@ flowchart LR
     end
 
     MODEL[(models/<br/>versioned ML.NET model)] --> AS
+    REG[(Model registry<br/>MODEL_VERSION · MODEL_EVALUATION<br/>MODEL_ARTIFACT · MODEL_AUDIT_TRAIL)] -->|active version| MODEL
+    AS -. ModelVersion .-> REG
 
     G --> H[(Azure SQL)]
     API[Validation API<br/>ASP.NET Core] -. shares rule library .-> F

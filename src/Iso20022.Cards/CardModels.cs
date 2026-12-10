@@ -47,8 +47,13 @@ public sealed class CardModels
     public static bool IsAnomalyScenario(string? scenario) =>
         scenario is not null && (scenario.StartsWith("S1", StringComparison.Ordinal) || scenario.StartsWith("S2", StringComparison.Ordinal));
 
+    public const string AnomalyModelFileName = "card-anomaly-pca.zip";
+    public const string DeclineModelFileName = "card-decline-lbfgs.zip";
+    public const string AlgorithmName = "Randomized PCA; L-BFGS logistic regression";
+
+    /// <param name="saveDirectory">When set, both trained pipelines are saved there for archiving.</param>
     public (AnomalyReport Anomaly, DeclineReport Decline, IReadOnlyList<TransactionScore> Scores) Run(
-        IReadOnlyList<CardTransaction> clean, IReadOnlyDictionary<string, string> scenarios)
+        IReadOnlyList<CardTransaction> clean, IReadOnlyDictionary<string, string> scenarios, string? saveDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(clean);
         ArgumentNullException.ThrowIfNull(scenarios);
@@ -67,8 +72,8 @@ public sealed class CardModels
         var features = FeatureBuilder.Build(attempts, t => t.Outcome == OutcomeClass.BankDecline);
         var ml = new MLContext(_seed);
 
-        var (anomalyScores, anomaly) = RunAnomaly(ml, attempts, features, baselineEnd, ScenarioOf);
-        var (probabilities, decline) = RunDecline(ml, attempts, features, declineEnd, ScenarioOf);
+        var (anomalyScores, anomaly) = RunAnomaly(ml, attempts, features, baselineEnd, ScenarioOf, saveDirectory);
+        var (probabilities, decline) = RunDecline(ml, attempts, features, declineEnd, ScenarioOf, saveDirectory);
 
         decline = decline with
         {
@@ -85,7 +90,7 @@ public sealed class CardModels
     }
 
     private (double[] Scores, AnomalyReport Report) RunAnomaly(MLContext ml, List<CardTransaction> attempts, List<PaymentFeatures> features,
-        DateTime baselineEnd, Func<CardTransaction, string?> scenarioOf)
+        DateTime baselineEnd, Func<CardTransaction, string?> scenarioOf, string? saveDirectory)
     {
         var trainIndex = Enumerable.Range(0, attempts.Count)
             .Where(i => attempts[i].RequestTimestamp < baselineEnd && scenarioOf(attempts[i]) is null).ToList();
@@ -93,7 +98,9 @@ public sealed class CardModels
         var categorical = FeatureBuilder.Categorical.Append(nameof(PaymentFeatures.Outcome)).ToArray();
         var pipeline = Featurizer(ml, categorical)
             .Append(ml.AnomalyDetection.Trainers.RandomizedPca(featureColumnName: "Features", rank: PcaRank, ensureZeroMean: true, seed: _seed));
-        var model = pipeline.Fit(ml.Data.LoadFromEnumerable(trainIndex.Select(i => features[i])));
+        var trainData = ml.Data.LoadFromEnumerable(trainIndex.Select(i => features[i]));
+        var model = pipeline.Fit(trainData);
+        Save(ml, model, trainData, saveDirectory, AnomalyModelFileName);
         var scores = ml.Data.CreateEnumerable<ScoreOutput>(model.Transform(ml.Data.LoadFromEnumerable(features)), reuseRowObject: false)
             .Select(o => (double)o.Score).ToArray();
 
@@ -115,7 +122,7 @@ public sealed class CardModels
     }
 
     private (double[] Probabilities, DeclineReport Report) RunDecline(MLContext ml, List<CardTransaction> attempts, List<PaymentFeatures> features,
-        DateTime trainEnd, Func<CardTransaction, string?> scenarioOf)
+        DateTime trainEnd, Func<CardTransaction, string?> scenarioOf, string? saveDirectory)
     {
         var normal = Enumerable.Range(0, attempts.Count).Where(i => scenarioOf(attempts[i]) is null).ToList();
         var train = normal.Where(i => attempts[i].RequestTimestamp < trainEnd).Select(i => features[i]).ToList();
@@ -127,7 +134,9 @@ public sealed class CardModels
 
         var pipeline = Featurizer(ml, FeatureBuilder.Categorical)
             .Append(ml.BinaryClassification.Trainers.LbfgsLogisticRegression(labelColumnName: "Label", featureColumnName: "Features", l2Regularization: 1f));
-        var model = pipeline.Fit(ml.Data.LoadFromEnumerable(train));
+        var trainData = ml.Data.LoadFromEnumerable(train);
+        var model = pipeline.Fit(trainData);
+        Save(ml, model, trainData, saveDirectory, DeclineModelFileName);
 
         var metrics = ml.BinaryClassification.Evaluate(model.Transform(ml.Data.LoadFromEnumerable(test)));
         var probabilities = ml.Data.CreateEnumerable<ProbabilityOutput>(model.Transform(ml.Data.LoadFromEnumerable(features)), reuseRowObject: false)
@@ -137,6 +146,15 @@ public sealed class CardModels
         var report = new DeclineReport(train.Count, test.Count, declineRate, metrics.Accuracy, metrics.AreaUnderRocCurve, metrics.F1Score,
             metrics.LogLoss, metrics.PositivePrecision, metrics.PositiveRecall, 1 - declineRate, []);
         return (probabilities, report);
+    }
+
+    private static void Save(MLContext ml, ITransformer model, IDataView data, string? directory, string fileName)
+    {
+        if (directory is not null)
+        {
+            Directory.CreateDirectory(directory);
+            ml.Model.Save(model, data.Schema, Path.Combine(directory, fileName));
+        }
     }
 
     private static IEstimator<ITransformer> Featurizer(MLContext ml, string[] categorical)

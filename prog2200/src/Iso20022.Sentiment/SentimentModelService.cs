@@ -3,6 +3,7 @@ using Microsoft.ML;
 using Microsoft.ML.Calibrators;
 using Microsoft.ML.Data;
 using Microsoft.ML.Trainers;
+using Iso20022.ModelRegistry;
 
 namespace Iso20022.Sentiment;
 
@@ -14,6 +15,7 @@ namespace Iso20022.Sentiment;
 /// <remarks>
 /// Based on Microsoft Learn "Analyze sentiment using ML.NET" and "Re-train a model" (README references).
 /// Public methods are serialized with a lock: PredictionEngine is not thread-safe.
+/// With a <see cref="Registry"/>, every train, retrain and reset is versioned, archived and audited.
 /// </remarks>
 public sealed class SentimentModelService
 {
@@ -21,6 +23,9 @@ public sealed class SentimentModelService
     public const string OriginalModelFileName = "sentiment-lbfgs-original.zip";
     public const string RetrainedModelFileName = "sentiment-lbfgs-retrained.zip";
     public const string FeedbackFileName = "sentiment-feedback.tsv";
+
+    /// <summary>MODEL_VERSION.ModelType of this model.</summary>
+    public const string ModelType = "SENTIMENT";
 
     public const int MaxCommentLength = 1000;
     public const float MinFeedbackWeight = 1f;
@@ -60,6 +65,9 @@ public sealed class SentimentModelService
     public string DataFilePath { get; }
 
     public string ModelDirectory { get; }
+
+    /// <summary>Optional model registry; null disables versioning.</summary>
+    public ModelRegistryStore? Registry { get; init; }
 
     /// <summary>True once <see cref="TrainFromFile"/> has saved a featurizer and an original model.</summary>
     public bool IsTrained => File.Exists(FeaturizerPath) && File.Exists(OriginalModelPath);
@@ -123,7 +131,7 @@ public sealed class SentimentModelService
             ResetEngine();
 
             var rows = _mlContext.Data.CreateEnumerable<SentimentData>(all, reuseRowObject: false).ToList();
-            return new TrainingReport(
+            var report = new TrainingReport(
                 DataFilePath,
                 rows.Count,
                 rows.Count(r => r.Sentiment),
@@ -134,6 +142,30 @@ public sealed class SentimentModelService
                 crossValidation,
                 testMetrics,
                 stopwatch.Elapsed);
+
+            var metrics = new Dictionary<string, double>(testMetrics.ToMetricValues(), StringComparer.Ordinal)
+            {
+                ["CvMeanAccuracy"] = crossValidation.MeanAccuracy,
+                ["CvAccuracyStdDev"] = crossValidation.AccuracyStdDev,
+                ["CvMeanAUC"] = crossValidation.MeanAreaUnderRocCurve,
+            };
+            var version = Register(AuditAction.Train, null, report.TrainRows, report.TestRows, metrics,
+                SentimentReportText.Training(report), [FeaturizerPath, OriginalModelPath], $"{report.TotalRows:N0} rows");
+            return report with { ModelVersion = version?.ModelVersion };
+        }
+    }
+
+    /// <summary>Register the saved model if the registry has no active version (a model trained before versioning).</summary>
+    public ModelVersionRecord? EnsureRegistered()
+    {
+        lock (_gate)
+        {
+            if (Registry is null || !IsTrained)
+            {
+                return null;
+            }
+
+            return Registry.GetActive(ModelType) ?? RegisterCurrent(AuditAction.Register, "saved model registered");
         }
     }
 
@@ -213,7 +245,7 @@ public sealed class SentimentModelService
                 originalParameters, retrainedModel.Model.SubModel, featurizedNewData.Schema[SentimentPipeline.FeaturesColumn]);
             var testSet = split.TestSet;
 
-            return new RetrainReport(
+            var report = new RetrainReport(
                 text,
                 isPositive,
                 feedbackWeight,
@@ -224,6 +256,15 @@ public sealed class SentimentModelService
                 Evaluate(featurizer, retrainedModel, testSet),
                 comparison,
                 stopwatch.Elapsed);
+
+            // Lineage: a retrained version always points at the original it was warm-started from.
+            var active = Registry?.GetActive(ModelType);
+            var parent = active?.ParentVersion ?? active?.ModelVersion;
+            var version = Register(AuditAction.Retrain, parent, CountRows(split.TrainSet) + feedback.Count, CountRows(testSet),
+                report.RetrainedTestMetrics.ToMetricValues(), SentimentReportText.Retraining(report, parent),
+                [FeaturizerPath, RetrainedModelPath, _feedback.FilePath],
+                $"{(isPositive ? "positive" : "negative")} label, weight {feedbackWeight:0.#}, {feedback.Count} labelled");
+            return report with { ModelVersion = version?.ModelVersion };
         }
     }
 
@@ -235,6 +276,15 @@ public sealed class SentimentModelService
             DeleteIfExists(RetrainedModelPath);
             _feedback.Clear();
             ResetEngine();
+
+            if (Registry?.GetActive(ModelType) is { ParentVersion: { } original })
+            {
+                Registry.Activate(original, AuditAction.Reset, "retrained model discarded");
+            }
+            else if (Registry is not null && IsTrained)
+            {
+                RegisterCurrent(AuditAction.Reset, "retrained model discarded");
+            }
         }
     }
 
@@ -283,6 +333,21 @@ public sealed class SentimentModelService
 
             return scores;
         }
+    }
+
+    private ModelVersionRecord? Register(string action, string? parent, int trainRows, int testRows,
+        IReadOnlyDictionary<string, double> metrics, string report, string[] artifacts, string detail) =>
+        Registry?.Register(new NewModelVersion(ModelType, action, parent, SentimentPipeline.AlgorithmName, DataFilePath, trainRows, testRows,
+            metrics, report, artifacts.Where(File.Exists).ToList(), detail));
+
+    /// <summary>Evaluate and register the model currently used for predictions (caller holds the lock).</summary>
+    private ModelVersionRecord? RegisterCurrent(string action, string detail)
+    {
+        var split = LoadSplit().Split;
+        var path = IsRetrained ? RetrainedModelPath : OriginalModelPath;
+        var metrics = Evaluate(LoadFeaturizer(), LoadModel(path), split.TestSet);
+        return Register(action, null, CountRows(split.TrainSet), CountRows(split.TestSet), metrics.ToMetricValues(),
+            SentimentReportText.Metrics("Test split", metrics), [FeaturizerPath, path, _feedback.FilePath], detail);
     }
 
     private static string ValidateComment(string comment)
@@ -335,7 +400,7 @@ public sealed class SentimentModelService
             metrics.PositiveRecall,
             metrics.NegativePrecision,
             metrics.NegativeRecall,
-            metrics.ConfusionMatrix.GetFormattedConfusionTable());
+            metrics.ConfusionMatrix.GetFormattedConfusionTable().Replace("Confusion table", "Confusion matrix", StringComparison.Ordinal));
     }
 
     private static ParameterComparison CompareParameters(
