@@ -1,0 +1,12 @@
+[
+  {
+    "Name": "API",
+    "Projects": [
+      {
+        "Path": "src\\Iso20022.Api\\Iso20022.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      }
+    ]
+  }
+]

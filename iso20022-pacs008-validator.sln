@@ -3,6 +3,8 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iso20022.Api", "src\Iso20022.Api\Iso20022.Api.csproj", "{E538AE22-9B8D-4546-B711-ECFE769A947F}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iso20022.Core", "src\Iso20022.Core\Iso20022.Core.csproj", "{1F9A27DA-0382-479A-987B-0482AC186869}"
@@ -14,8 +16,6 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iso20022.Injector", "src\Iso20022.Injector\Iso20022.Injector.csproj", "{BC85FA67-715F-49DF-A1F1-B097D5694781}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iso20022.Worker", "src\Iso20022.Worker\Iso20022.Worker.csproj", "{E0543945-D614-425D-A5E2-FF65574F0432}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iso20022.Api", "src\Iso20022.Api\Iso20022.Api.csproj", "{E538AE22-9B8D-4546-B711-ECFE769A947F}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
