@@ -491,3 +491,7 @@ BenchmarkDotNet.Artifacts/
 
 # Sentiment data files ship with the app (the data/ rule above matches Data/ on case-insensitive file systems).
 !prog2200/src/Iso20022.Sentiment/Data/
+
+# Local model registry (SQLite) and archived models
+model-registry.db
+Registry/

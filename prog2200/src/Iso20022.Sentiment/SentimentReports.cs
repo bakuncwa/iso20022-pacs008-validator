@@ -10,7 +10,30 @@ public sealed record ModelMetrics(
     double PositiveRecall,
     double NegativePrecision,
     double NegativeRecall,
-    string ConfusionMatrix);
+    string ConfusionMatrix)
+{
+    /// <summary>Metric names as stored in MODEL_EVALUATION.</summary>
+    public IReadOnlyDictionary<string, double> ToMetricValues() => new Dictionary<string, double>(StringComparer.Ordinal)
+    {
+        ["Accuracy"] = Accuracy,
+        ["AUC"] = AreaUnderRocCurve,
+        ["F1"] = F1Score,
+        ["LogLoss"] = LogLoss,
+        ["PositivePrecision"] = PositivePrecision,
+        ["PositiveRecall"] = PositiveRecall,
+        ["NegativePrecision"] = NegativePrecision,
+        ["NegativeRecall"] = NegativeRecall,
+    };
+
+    /// <summary>Rebuild from stored metric values; missing values are NaN and the confusion matrix is empty.</summary>
+    public static ModelMetrics FromMetricValues(IReadOnlyDictionary<string, double> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        double V(string name) => values.TryGetValue(name, out var v) ? v : double.NaN;
+        return new ModelMetrics(V("Accuracy"), V("AUC"), V("F1"), V("LogLoss"), V("PositivePrecision"), V("PositiveRecall"),
+            V("NegativePrecision"), V("NegativeRecall"), string.Empty);
+    }
+}
 
 /// <summary>Mean and standard deviation of k-fold cross-validation on the training split.</summary>
 public sealed record CrossValidationSummary(int Folds, double MeanAccuracy, double AccuracyStdDev, double MeanAreaUnderRocCurve);
@@ -26,7 +49,11 @@ public sealed record TrainingReport(
     string Algorithm,
     CrossValidationSummary CrossValidation,
     ModelMetrics TestMetrics,
-    TimeSpan Duration);
+    TimeSpan Duration)
+{
+    /// <summary>Registered version, when the service has a model registry.</summary>
+    public string? ModelVersion { get; init; }
+}
 
 /// <summary>One candidate trainer's score on the same train/test split, to justify the algorithm choice.</summary>
 public sealed record TrainerScore(
@@ -80,4 +107,8 @@ public sealed record RetrainReport(
     ModelMetrics OriginalTestMetrics,
     ModelMetrics RetrainedTestMetrics,
     ParameterComparison Parameters,
-    TimeSpan Duration);
+    TimeSpan Duration)
+{
+    /// <summary>Registered version, when the service has a model registry.</summary>
+    public string? ModelVersion { get; init; }
+}

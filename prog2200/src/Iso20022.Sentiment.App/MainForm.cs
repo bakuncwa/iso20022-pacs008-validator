@@ -1,15 +1,18 @@
 using System.Globalization;
 using System.Text;
+using Iso20022.Cards;
 
 namespace Iso20022.Sentiment.App;
 
-/// <summary>Cards page (MainForm.Cards.cs) and sentiment page: train, evaluate and retrain the payment-comment model.</summary>
-/// <remarks>ML.NET work runs in <see cref="SentimentModelService"/> and <see cref="Iso20022.Cards.CardMonitorService"/>, off the UI thread.</remarks>
+/// <summary>Sentiment page: train, evaluate and retrain the payment-comment model; card transactions page in MainForm.Cards.cs.</summary>
+/// <remarks>
+/// ML.NET work runs in <see cref="SentimentModelService"/> and <see cref="CardMonitorService"/>, off the UI thread.
+/// Both services share one model registry (MainForm.History.cs).
+/// </remarks>
 public partial class MainForm : Form
 {
     private const string DataFileName = "fintech_reviews_clean.tsv";
     private const string NoValue = "–";
-    private const string Ready = "Ready";
 
     private static readonly Color PositiveColor = Color.FromArgb(0, 120, 0);
     private static readonly Color NegativeColor = Color.FromArgb(190, 0, 0);
@@ -24,7 +27,11 @@ public partial class MainForm : Form
 
         _service = new SentimentModelService(
             Path.Combine(AppContext.BaseDirectory, "Data", DataFileName),
-            Path.Combine(AppContext.BaseDirectory, "Models"));
+            Path.Combine(AppContext.BaseDirectory, "Models"))
+        {
+            Registry = _registry,
+        };
+        _cards = new CardMonitorService(CardDataPaths.Default) { Registry = _registry };
 
         txtComment.MaxLength = SentimentModelService.MaxCommentLength;
         nudWeight.Minimum = (decimal)SentimentModelService.MinFeedbackWeight;
@@ -34,18 +41,20 @@ public partial class MainForm : Form
         Disposed += (_, _) => _selectedTrainerFont.Dispose();
         ConfigureGrids();
         ConfigureCardGrids();
-        AcceptButton = btnCardRun;
+        ConfigureHistoryGrids();
+        AcceptButton = btnPredict;
         tabMain.SelectedIndexChanged += tabMain_SelectedIndexChanged;
     }
 
     private async void MainForm_Load(object? sender, EventArgs e)
     {
-        await RunBusyAsync("Loading...", async () =>
+        await RunBusyAsync(async () =>
         {
             if (_service.IsTrained)
             {
                 var metrics = await Task.Run(_service.EvaluateCurrentModel);
-                txtMetrics.Text = FormatMetrics("Saved model, test split", metrics);
+                await Task.Run(_service.EnsureRegistered);
+                txtMetrics.Text = SentimentReportText.Metrics("Saved model, test split", metrics);
                 ShowEvaluation(metrics);
             }
             else
@@ -53,6 +62,8 @@ public partial class MainForm : Form
                 ShowTrainingReport(await Task.Run(_service.TrainFromFile));
             }
 
+            RefreshSentimentHistory();
+            RefreshCardHistory();
             SetButtonsEnabled();
         });
     }
@@ -64,9 +75,10 @@ public partial class MainForm : Form
             return;
         }
 
-        await RunBusyAsync("Training...", async () =>
+        await RunBusyAsync(async () =>
         {
             ShowTrainingReport(await Task.Run(_service.TrainFromFile));
+            RefreshSentimentHistory();
             ClearComparison();
             ClearPrediction();
         });
@@ -74,7 +86,7 @@ public partial class MainForm : Form
 
     private async void btnCompare_Click(object? sender, EventArgs e)
     {
-        await RunBusyAsync("Comparing trainers...", async () =>
+        await RunBusyAsync(async () =>
         {
             ShowTrainerScores(await Task.Run(_service.CompareTrainers));
             tabResults.SelectedTab = tabTrainers;
@@ -89,7 +101,7 @@ public partial class MainForm : Form
         }
 
         var comment = txtComment.Text;
-        await RunBusyAsync("Predicting...", async () => ShowPrediction(await Task.Run(() => _service.Predict(comment))));
+        await RunBusyAsync(async () => ShowPrediction(await Task.Run(() => _service.Predict(comment))));
     }
 
     private async void btnRetrain_Click(object? sender, EventArgs e)
@@ -103,12 +115,13 @@ public partial class MainForm : Form
         var isPositive = rbPositive.Checked;
         var weight = (float)nudWeight.Value;
 
-        await RunBusyAsync("Retraining...", async () =>
+        await RunBusyAsync(async () =>
         {
             var report = await Task.Run(() => _service.Retrain(comment, isPositive, weight));
             ShowComparison(report);
             ShowPrediction(report.RetrainedPrediction);
             ShowEvaluation(report.RetrainedTestMetrics);
+            RefreshSentimentHistory();
             tabResults.SelectedTab = tabParameters;
 
             var p = report.Parameters;
@@ -131,10 +144,11 @@ public partial class MainForm : Form
             return;
         }
 
-        await RunBusyAsync("Resetting...", async () =>
+        await RunBusyAsync(async () =>
         {
             await Task.Run(_service.ResetToOriginal);
             ShowEvaluation(await Task.Run(_service.EvaluateCurrentModel));
+            RefreshSentimentHistory();
             ClearComparison();
             ClearPrediction();
         });
@@ -149,7 +163,7 @@ public partial class MainForm : Form
     private void rbLabel_CheckedChanged(object? sender, EventArgs e) => errorProvider.SetError(rbNegative, string.Empty);
 
     /// <summary>Runs one operation at a time, disables input while busy and reports exceptions.</summary>
-    private async Task RunBusyAsync(string status, Func<Task> operation)
+    private async Task RunBusyAsync(Func<Task> operation)
     {
         if (_isBusy)
         {
@@ -160,27 +174,22 @@ public partial class MainForm : Form
         SetButtonsEnabled();
         UseWaitCursor = true;
         progressBar.Visible = true;
-        lblStatus.Text = status;
 
         try
         {
             await operation();
-            lblStatus.Text = Ready;
         }
         catch (ArgumentException ex)
         {
-            lblStatus.Text = ex.Message;
             MessageBox.Show(this, ex.Message, "Input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
         {
-            lblStatus.Text = "Error: " + ex.Message;
             MessageBox.Show(this, ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         catch (Exception ex)
         {
             // async void handler: report instead of terminating.
-            lblStatus.Text = "Error: " + ex.Message;
             MessageBox.Show(this, ex.ToString(), "Unexpected error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
@@ -196,6 +205,8 @@ public partial class MainForm : Form
     {
         var idle = !_isBusy;
         btnCardRun.Enabled = idle;
+        cboCardVersion.Enabled = idle;
+        cboSentimentVersion.Enabled = idle;
         btnTrain.Enabled = idle;
         btnCompare.Enabled = idle;
         btnPredict.Enabled = idle && _service.IsTrained;
@@ -240,7 +251,7 @@ public partial class MainForm : Form
         lblPrediction.Text = result.Label;
         lblPrediction.ForeColor = result.IsPositive ? PositiveColor : NegativeColor;
         lblCertainty.Text = result.Certainty.ToString("P1", CultureInfo.CurrentCulture);
-        lblModelUsed.Text = $"Model: {result.ModelName}";
+        lblModelUsed.Text = $"Model: {(cboSentimentVersion.Items.OfType<VersionItem>().FirstOrDefault(i => i.Record.IsActive)?.Record.ModelVersion ?? result.ModelName)}";
         lblScore.Text = result.Score.ToString("+0.000;-0.000;0", CultureInfo.CurrentCulture);
     }
 
@@ -255,15 +266,19 @@ public partial class MainForm : Form
 
     private void ShowTrainingReport(TrainingReport report)
     {
-        txtMetrics.Text = FormatTrainingReport(report);
+        txtMetrics.Text = SentimentReportText.Training(report);
         ShowEvaluation(report.TestMetrics);
     }
 
     /// <summary>Test-split scores of the model currently used for predictions.</summary>
-    private void ShowEvaluation(ModelMetrics metrics) =>
-        lblEvaluation.Text = string.Create(
-            CultureInfo.CurrentCulture,
-            $"Accuracy {metrics.Accuracy:P1} · AUC {metrics.AreaUnderRocCurve:F3} · F1 {metrics.F1Score:F3} · Log-loss {metrics.LogLoss:F3}");
+    private void ShowEvaluation(ModelMetrics metrics)
+    {
+        string F(double value, string format) => value.ToString(format, CultureInfo.CurrentCulture);
+
+        dgvEvaluation.Rows.Clear();
+        dgvEvaluation.Rows.Add(F(metrics.Accuracy, "P1"), F(metrics.AreaUnderRocCurve, "F3"), F(metrics.F1Score, "F3"),
+            F(metrics.LogLoss, "F3"), F(metrics.PositivePrecision, "F3"), F(metrics.PositiveRecall, "F3"));
+    }
 
     private void ConfigureGrids()
     {
@@ -276,6 +291,18 @@ public partial class MainForm : Form
         dgvTrainers.Columns.Add("RSquared", "R²");
         dgvTrainers.Columns["Trainer"]!.FillWeight = 260;
         dgvTrainers.Columns["Task"]!.FillWeight = 120;
+
+        foreach (var name in new[] { "Accuracy", "AUC", "F1", "Log-loss", "Precision", "Recall" })
+        {
+            var column = dgvEvaluation.Columns[dgvEvaluation.Columns.Add(name, name)];
+            column.SortMode = DataGridViewColumnSortMode.NotSortable;
+            column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            column.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+        }
+
+        dgvEvaluation.DefaultCellStyle.SelectionBackColor = SystemColors.Window;
+        dgvEvaluation.DefaultCellStyle.SelectionForeColor = SystemColors.ControlText;
+        dgvEvaluation.Rows.Add(Enumerable.Repeat<object>(NoValue, dgvEvaluation.Columns.Count).ToArray());
 
         dgvWeights.Columns.Add("Feature", "Feature (n-gram)");
         dgvWeights.Columns.Add("Original", "Original");
@@ -346,33 +373,4 @@ public partial class MainForm : Form
         txtComparison.Text = string.Empty;
         dgvWeights.Rows.Clear();
     }
-
-    private static string FormatTrainingReport(TrainingReport report)
-    {
-        var cv = report.CrossValidation;
-        return new StringBuilder()
-            .AppendLine($"Data        : {Path.GetFileName(report.DataFilePath)}")
-            .AppendLine($"Rows        : {report.TotalRows:N0} ({report.PositiveRows:N0} positive, {report.TotalRows - report.PositiveRows:N0} negative)")
-            .AppendLine($"Split       : {report.TrainRows:N0} train / {report.TestRows:N0} test")
-            .AppendLine($"Algorithm   : {report.Algorithm}")
-            .AppendLine($"Features    : {report.FeatureCount:N0}")
-            .AppendLine($"Time        : {report.Duration.TotalSeconds:F1} s")
-            .AppendLine($"{cv.Folds}-fold CV   : {cv.MeanAccuracy:P1} ± {cv.AccuracyStdDev:P1}; AUC {cv.MeanAreaUnderRocCurve:F3}")
-            .AppendLine()
-            .Append(FormatMetrics("Test split", report.TestMetrics))
-            .ToString();
-    }
-
-    private static string FormatMetrics(string title, ModelMetrics metrics) =>
-        new StringBuilder()
-            .AppendLine(title)
-            .AppendLine($"  Accuracy  : {metrics.Accuracy:P1}")
-            .AppendLine($"  AUC       : {metrics.AreaUnderRocCurve:F3}")
-            .AppendLine($"  F1        : {metrics.F1Score:F3}")
-            .AppendLine($"  Log-loss  : {metrics.LogLoss:F3}")
-            .AppendLine($"  Precision : positive {metrics.PositivePrecision:F3}, negative {metrics.NegativePrecision:F3}")
-            .AppendLine($"  Recall    : positive {metrics.PositiveRecall:F3}, negative {metrics.NegativeRecall:F3}")
-            .AppendLine()
-            .Append(metrics.ConfusionMatrix)
-            .ToString();
 }
