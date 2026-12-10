@@ -59,7 +59,7 @@ public partial class MainForm : Form
 
     private async void btnTrain_Click(object? sender, EventArgs e)
     {
-        if (_service.IsRetrained && !Confirm("Replace the current model and discard labelled comments?"))
+        if (_service.IsRetrained && !Confirm("Replace the current model?"))
         {
             return;
         }
@@ -126,7 +126,7 @@ public partial class MainForm : Form
 
     private async void btnReset_Click(object? sender, EventArgs e)
     {
-        if (!Confirm("Discard the retrained model and labelled comments?"))
+        if (!Confirm("Discard the retrained model?"))
         {
             return;
         }
