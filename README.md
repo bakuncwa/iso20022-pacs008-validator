@@ -456,6 +456,8 @@ make card-test
 make db-up db-init
 ```
 
+In Visual Studio, `iso20022-pacs008-validator.sln` starts `Iso20022.Api` (first project; launch profile **API** in `iso20022-pacs008-validator.slnLaunch`, opening `/healthz`). In VS Code, the default build and test tasks cover both solutions, and the **API** launch configuration runs the API.
+
 ### Generating more messages locally
 
 Increase `-n` (for example `make generate N=50000`) to stress-test the worker; compare throughput at 1, 2, 4 and 8 consumers with `make bench`.

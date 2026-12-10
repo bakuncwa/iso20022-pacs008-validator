@@ -1,0 +1,12 @@
+[
+  {
+    "Name": "App",
+    "Projects": [
+      {
+        "Path": "src\\Iso20022.Sentiment.App\\Iso20022.Sentiment.App.csproj",
+        "Action": "Start",
+        "DebugTarget": "Iso20022.Sentiment.App"
+      }
+    ]
+  }
+]

@@ -73,7 +73,7 @@ The model classifies free text; it does not read ISO 20022 messages. pacs.008 ca
 
 ## Running
 
-On Windows, open `prog2200/Prog2200.Sentiment.sln` in Visual Studio 2026 (.NET 10 SDK); `Iso20022.Sentiment.App` is the first project and the default startup project. From the repository root:
+On Windows, open `prog2200/Prog2200.Sentiment.sln` in Visual Studio 2026 (.NET 10 SDK); `Iso20022.Sentiment.App` is the first project and the startup project (launch profile **App** in `Prog2200.Sentiment.slnLaunch`). From the repository root:
 
 ```bash
 make sentiment-app     # dotnet run --project prog2200/src/Iso20022.Sentiment.App (Windows)
