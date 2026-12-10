@@ -3,6 +3,8 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iso20022.Sentiment.WinForms", "src\Iso20022.Sentiment.WinForms\Iso20022.Sentiment.WinForms.csproj", "{B8BB701E-9462-4919-940D-25574E0D3076}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iso20022.Core", "src\Iso20022.Core\Iso20022.Core.csproj", "{1F9A27DA-0382-479A-987B-0482AC186869}"
@@ -34,8 +36,6 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iso20022.Load", "tests\load\Iso20022.Load.csproj", "{AEE6BC25-3168-405A-BAB2-6653DAD3136D}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iso20022.Sentiment", "src\Iso20022.Sentiment\Iso20022.Sentiment.csproj", "{FE698D7D-DC51-4B3C-AC4C-1FD6F3746749}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iso20022.Sentiment.WinForms", "src\Iso20022.Sentiment.WinForms\Iso20022.Sentiment.WinForms.csproj", "{B8BB701E-9462-4919-940D-25574E0D3076}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Iso20022.Sentiment.Tests", "tests\Iso20022.Sentiment.Tests\Iso20022.Sentiment.Tests.csproj", "{E24AD4F1-9D08-41FD-A08A-E300F7B51E07}"
 EndProject
