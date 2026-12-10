@@ -7,21 +7,13 @@ using Microsoft.ML.Trainers;
 namespace Iso20022.Sentiment;
 
 /// <summary>
-/// Sentiment analysis with ML.NET for PROG 2200 Assign #3.
-/// <list type="bullet">
-/// <item>Part A: <see cref="TrainFromFile"/> initializes, trains and evaluates the model from the data file;
-/// <see cref="Predict"/> classifies a comment typed on the form.</item>
-/// <item>Part B: <see cref="Retrain"/> retrains the model with the user's own label for a comment, starting from
-/// the original model's weights, and compares the original and retrained parameters.</item>
-/// </list>
-/// The text featurizer and the trained model are saved as separate files (as in the course demo's
-/// data_preparation_pipeline.zip and ogd_model.zip), so retraining reuses the exact same vocabulary and the
-/// model's weights can be read and compared.
+/// Sentiment model for card and payment comments: <see cref="TrainFromFile"/>, <see cref="Predict"/>,
+/// <see cref="Retrain"/> (warm start from the original weights) and parameter comparison.
+/// Featurizer and model are saved separately so retraining reuses the vocabulary and weights can be compared.
 /// </summary>
 /// <remarks>
-/// Adapted from the PROG 2200 course demo (D. Russell) and Microsoft Learn: "Analyze sentiment using ML.NET"
-/// and "Re-train a model". See the README's Sentiment Analysis section for full citations.
-/// All public methods are serialized with a lock: ML.NET's PredictionEngine is not thread-safe.
+/// Based on Microsoft Learn "Analyze sentiment using ML.NET" and "Re-train a model" (README references).
+/// Public methods are serialized with a lock: PredictionEngine is not thread-safe.
 /// </remarks>
 public sealed class SentimentModelService
 {
@@ -93,10 +85,7 @@ public sealed class SentimentModelService
 
     private string RetrainedModelPath => Path.Combine(ModelDirectory, RetrainedModelFileName);
 
-    /// <summary>
-    /// Part A: initialize, train and evaluate the model from the data file, then save it.
-    /// Any earlier retraining and feedback is discarded, so the saved model is the "original" for Part B.
-    /// </summary>
+    /// <summary>Train, evaluate and save the original model; discards any retrained model and feedback.</summary>
     public TrainingReport TrainFromFile()
     {
         lock (_gate)
@@ -160,7 +149,7 @@ public sealed class SentimentModelService
         }
     }
 
-    /// <summary>Part A: predict the sentiment of one comment with the current model.</summary>
+    /// <summary>Predict the sentiment of one comment with the current model.</summary>
     public SentimentResult Predict(string comment)
     {
         var text = ValidateComment(comment);
@@ -178,15 +167,10 @@ public sealed class SentimentModelService
         }
     }
 
-    /// <summary>
-    /// Part B: retrain the model with the user's own label for <paramref name="comment"/>, then compare the
-    /// original and retrained parameters.
-    /// </summary>
+    /// <summary>Retrain with a labelled comment and compare original and retrained parameters.</summary>
     /// <remarks>
-    /// Retraining starts from the original model's weights (warm start, as in the course demo). The new data is
-    /// the original training split plus every comment the user has labelled so far, each counted
-    /// <paramref name="feedbackWeight"/> times. Training on the user's comment alone would let regularization
-    /// pull every other weight towards zero and the model would forget what it learned from the file.
+    /// Warm start from the original weights. Data: original training split plus all labelled comments, each
+    /// weighted <paramref name="feedbackWeight"/>. Training on the comment alone would collapse the other weights.
     /// </remarks>
     public RetrainReport Retrain(string comment, bool isPositive, float feedbackWeight = DefaultFeedbackWeight)
     {
@@ -255,9 +239,8 @@ public sealed class SentimentModelService
     }
 
     /// <summary>
-    /// Train several linear trainers on the same featurized split and score them on the test split, to show why
-    /// L-BFGS logistic regression was chosen. Ordinary linear regression is included because the assignment
-    /// mentions RMS and R-squared: it is scored on the 0/1 label and its accuracy uses a 0.5 threshold.
+    /// Score linear trainers on the same split. Linear regression (RMSE, R²) is scored on the 0/1 label with a
+    /// 0.5 threshold for accuracy.
     /// </summary>
     public IReadOnlyList<TrainerScore> CompareTrainers()
     {
@@ -307,7 +290,7 @@ public sealed class SentimentModelService
         var text = FeedbackStore.Sanitize(comment ?? string.Empty);
         if (text.Length == 0)
         {
-            throw new ArgumentException("Enter a comment first.", nameof(comment));
+            throw new ArgumentException("Enter a comment.", nameof(comment));
         }
 
         if (text.Length > MaxCommentLength)

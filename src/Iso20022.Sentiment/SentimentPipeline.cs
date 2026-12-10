@@ -44,7 +44,7 @@ public static class SentimentPipeline
 
     /// <summary>
     /// Logistic regression is the linear model for a yes/no label. The L-BFGS trainer is used rather than SDCA
-    /// because it accepts the original model's weights as a starting point, which Part B's retraining needs.
+    /// because it accepts the original weights as a starting point (warm-start retraining).
     /// </summary>
     public static LbfgsLogisticRegressionBinaryTrainer BuildTrainer(MLContext mlContext, string? exampleWeightColumn = null)
     {

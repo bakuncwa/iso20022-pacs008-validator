@@ -15,7 +15,7 @@ public sealed record ModelMetrics(
 /// <summary>Mean and standard deviation of k-fold cross-validation on the training split.</summary>
 public sealed record CrossValidationSummary(int Folds, double MeanAccuracy, double AccuracyStdDev, double MeanAreaUnderRocCurve);
 
-/// <summary>Result of initializing, training and evaluating the model from the data file (Part A).</summary>
+/// <summary>Result of training and evaluating the model from the data file.</summary>
 public sealed record TrainingReport(
     string DataFilePath,
     int TotalRows,
@@ -69,10 +69,10 @@ public sealed record ParameterComparison(
     public bool ParametersDiffer => ChangedWeightCount > 0 || BiasChange != 0f;
 }
 
-/// <summary>Result of retraining the model with a comment the user labelled (Part B).</summary>
+/// <summary>Result of retraining with a labelled comment.</summary>
 public sealed record RetrainReport(
     string Comment,
-    bool UserLabelIsPositive,
+    bool LabelIsPositive,
     float FeedbackWeight,
     int FeedbackCount,
     SentimentResult OriginalPrediction,

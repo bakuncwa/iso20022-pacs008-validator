@@ -1,6 +1,6 @@
 namespace Iso20022.Sentiment.Tests;
 
-/// <summary>Part A: initialization, training and evaluation from the data file.</summary>
+/// <summary>Training and evaluation from the data file.</summary>
 public class TrainingTests(TrainedModelFixture fixture) : IClassFixture<TrainedModelFixture>
 {
     private readonly TrainingReport _report = fixture.Report;
@@ -8,7 +8,7 @@ public class TrainingTests(TrainedModelFixture fixture) : IClassFixture<TrainedM
     [Fact]
     public void UsesEveryRowWithAnEightyTwentySplit()
     {
-        Assert.Equal(996, _report.TotalRows);
+        Assert.Equal(3202, _report.TotalRows);
         Assert.Equal(_report.TotalRows, _report.TrainRows + _report.TestRows);
         Assert.InRange(_report.TestRows / (double)_report.TotalRows, 0.15, 0.25);
     }
@@ -16,16 +16,16 @@ public class TrainingTests(TrainedModelFixture fixture) : IClassFixture<TrainedM
     [Fact]
     public void TestSplitAccuracyAndAucAreHigh()
     {
-        Assert.True(_report.TestMetrics.Accuracy >= 0.82, $"Accuracy {_report.TestMetrics.Accuracy:P1}");
-        Assert.True(_report.TestMetrics.AreaUnderRocCurve >= 0.90, $"AUC {_report.TestMetrics.AreaUnderRocCurve:F3}");
-        Assert.True(_report.TestMetrics.F1Score >= 0.80, $"F1 {_report.TestMetrics.F1Score:F3}");
+        Assert.True(_report.TestMetrics.Accuracy >= 0.90, $"Accuracy {_report.TestMetrics.Accuracy:P1}");
+        Assert.True(_report.TestMetrics.AreaUnderRocCurve >= 0.97, $"AUC {_report.TestMetrics.AreaUnderRocCurve:F3}");
+        Assert.True(_report.TestMetrics.F1Score >= 0.90, $"F1 {_report.TestMetrics.F1Score:F3}");
     }
 
     [Fact]
     public void CrossValidationAgreesWithTheTestSplit()
     {
         Assert.Equal(5, _report.CrossValidation.Folds);
-        Assert.True(_report.CrossValidation.MeanAccuracy >= 0.78, $"CV accuracy {_report.CrossValidation.MeanAccuracy:P1}");
+        Assert.True(_report.CrossValidation.MeanAccuracy >= 0.90, $"CV accuracy {_report.CrossValidation.MeanAccuracy:P1}");
         Assert.True(_report.CrossValidation.AccuracyStdDev < 0.05);
     }
 

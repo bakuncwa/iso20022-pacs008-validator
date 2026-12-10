@@ -7,4 +7,4 @@
 
 `SourceLine` is the 1-based line number in the original CSV.
 
-`card_transactions_sample.csv`, `sql/03_seed_card_transactions.sql` and the settlement outputs built from them incorporate values derived from both extracts. The PaySim-derived portions are adaptations distributed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). TabFormer is distributed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+`card_transactions_raw.csv`, `card_ground_truth.csv`, `sql/03_seed_card_transactions.sql` and the settlement outputs built from them incorporate values derived from both extracts. The PaySim-derived portions are adaptations distributed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). TabFormer is distributed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).

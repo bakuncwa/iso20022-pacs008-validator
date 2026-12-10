@@ -6,7 +6,7 @@ RUN ?= run-001
 RATE ?= 0.10
 CONSUMERS ?= 8
 
-.PHONY: build generate inject validate test api bench db-up db-init db-down card-sources card-seed sentiment-test sentiment-app
+.PHONY: build generate inject validate test api bench db-up db-init db-down card-sources card-seed card-test sentiment-test sentiment-app
 
 build:
 	dotnet build
@@ -19,6 +19,10 @@ card-sources:
 card-seed:
 	python3 generator/generate_card_transactions.py
 	python3 generator/generate_card_settlements.py
+
+# Card guardrails, anomaly/decline models, merchant-day monitor and settlement checks.
+card-test:
+	dotnet test tests/Iso20022.Cards.Tests
 
 generate:
 	./generator/run_rapide.sh $(N) $(RUN)
@@ -47,9 +51,9 @@ db-init:
 db-down:
 	docker compose down
 
-# PROG 2200 Assign #3: sentiment analysis. The app runs on Windows only; the tests run anywhere.
+# Payment sentiment model. The app runs on Windows only; the tests run anywhere.
 sentiment-test:
 	dotnet test tests/Iso20022.Sentiment.Tests
 
 sentiment-app:
-	dotnet run --project src/Iso20022.Sentiment.WinForms
+	dotnet run --project src/Iso20022.Sentiment.App

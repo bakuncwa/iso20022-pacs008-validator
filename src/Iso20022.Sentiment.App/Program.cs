@@ -1,4 +1,4 @@
-namespace Iso20022.Sentiment.WinForms;
+namespace Iso20022.Sentiment.App;
 
 internal static class Program
 {

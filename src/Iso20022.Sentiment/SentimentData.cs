@@ -13,7 +13,7 @@ public sealed class SentimentData
     public bool Sentiment { get; set; }
 }
 
-/// <summary>A training row with an example weight, used when retraining with the user's own labelled comments.</summary>
+/// <summary>Training row with an example weight, used for labelled comments during retraining.</summary>
 internal sealed class WeightedSentimentData
 {
     public string Comment { get; set; } = string.Empty;

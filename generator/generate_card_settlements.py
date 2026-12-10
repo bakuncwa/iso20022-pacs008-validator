@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Build pacs.008.001.08 (CBPR+) merchant settlements from the card-transaction seed.
+"""Build weekly pacs.008.001.08 (CBPR+) merchant settlements from the clean card-transaction seed.
 
-One message per merchant and currency: net = approved DB + approved CP - approved RF.
-PA/RV, RI, 3D, RG, CF and NOK rows do not settle; a net amount <= 0 produces no message (R-BUS-01).
+One credit transfer per merchant, currency and week (Mon-Sun): net = approved DB + CP - RF.
+Quarantined rows (card_ground_truth.csv) and PA/RV, RI, 3D, RG, CF and NOK rows do not settle.
+Every settlement is written as a message; the checks set Status:
+  ACCEPTED
+  REJECTED R-BUS-01  net not above zero (refund wave); the amount also fails the XSD (R-SCH-01)
+  REJECTED R-REF-01  creditor agent BIC not in bics_destination.csv (stale merchant bank details)
+BICs are fictitious (ZZ prefix, ISO 9362 format).
 
 Outputs: generator/reference/card_settlements/<MsgId>.xml, generator/reference/card_settlements.csv,
          sql/04_seed_card_settlements.sql
@@ -28,11 +33,16 @@ DOC_NS = "urn:iso:std:iso:20022:tech:xsd:pacs.008.001.08"
 CREATION_TIME = "06:00:00.000+00:00"
 CATEGORY_PURPOSE = "SUPP"  # R-BUS-05
 CHARGE_BEARER = "SHAR"  # CBPR+ XSD: DEBT, CRED, SHAR only
+FIRST_WEEK = date(2026, 11, 2)
+WEEKS = 4
+
+# Creditor agent (merchant bank); dated overrides model changed bank details.
+CREDITOR_BIC = {"Contoso Outdoor": "ZZDAUS22", "Fabrikam Books": "ZZDBIE22", "Northwind Coffee": "ZZDCGB22",
+                "Tailspin Travel": "ZZDGUS22"}
+CREDITOR_BIC_CHANGES = [("Fabrikam Books", date(2026, 11, 16), "ZZDZIE22")]  # not in the directory
 
 IBAN_BRANCH = {"GB": "400000", "IE": "930000"}  # BBAN: bank code + branch + 8-digit account
-
 TOWN = {"US": "SEATTLE", "IE": "DUBLIN", "GB": "LONDON"}
-
 SETTLING = {"DB": 1, "CP": 1, "RF": -1}
 
 
@@ -43,6 +53,7 @@ class Settlement:
     currency: str
     acquirer_name: str
     country: str
+    window: tuple[date, date]
     items: list[dict[str, str]]
 
     def total(self, payment_type: str) -> tuple[int, Decimal]:
@@ -55,12 +66,24 @@ class Settlement:
         return sum((SETTLING[t] * self.total(t)[1] for t in SETTLING), Decimal("0.00"))
 
 
-def first_bic_by_country(path: Path) -> dict[str, str]:
-    bics: dict[str, str] = {}
+def bics(path: Path) -> dict[str, str]:
     with path.open(newline="", encoding="utf-8") as handle:
-        for row in csv.DictReader(handle):
-            bics.setdefault(row["Country"], row["BIC"])
-    return bics
+        return {row["BIC"]: row["Country"] for row in csv.DictReader(handle)}
+
+
+def first_bic_by_country(directory: dict[str, str]) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for bic, country in directory.items():
+        result.setdefault(country, bic)
+    return result
+
+
+def creditor_bic(merchant: str, week_start: date) -> str:
+    bic = CREDITOR_BIC[merchant]
+    for name, since, changed in CREDITOR_BIC_CHANGES:
+        if name == merchant and week_start >= since:
+            bic = changed
+    return bic
 
 
 def account_digits(*parts: str) -> str:
@@ -70,8 +93,7 @@ def account_digits(*parts: str) -> str:
 
 def iban(country: str, bank_code: str, account: str) -> str:
     bban = bank_code + IBAN_BRANCH[country] + account
-    rearranged = bban + country + "00"
-    numeric = "".join(str(int(ch, 36)) for ch in rearranged)
+    numeric = "".join(str(int(ch, 36)) for ch in bban + country + "00")
     value = f"{country}{98 - int(numeric) % 97:02d}{bban}"
     if not iban_is_valid(value):  # R-FMT-02
         raise ValueError(f"generated IBAN fails mod-97: {value}")
@@ -79,8 +101,7 @@ def iban(country: str, bank_code: str, account: str) -> str:
 
 
 def iban_is_valid(value: str) -> bool:
-    rearranged = value[4:] + value[:4]
-    return int("".join(str(int(ch, 36)) for ch in rearranged)) % 97 == 1
+    return int("".join(str(int(ch, 36)) for ch in value[4:] + value[:4])) % 97 == 1
 
 
 def account_xml(country: str, bic: str, owner: str, currency: str, indent: str) -> str:
@@ -100,23 +121,36 @@ def next_business_day(day: date) -> date:
     return day
 
 
+def clean_rows(reference: Path) -> list[dict[str, str]]:
+    with (reference / "card_ground_truth.csv").open(newline="", encoding="utf-8") as handle:
+        quarantined = {int(r["LineNumber"]) for r in csv.DictReader(handle, delimiter=";") if r["Kind"] == "DEFECT"}
+    lines = (reference / "card_transactions_raw.csv").read_text(encoding="utf-8").splitlines()
+    header = lines[0].split(";")
+    return [dict(zip(header, line.split(";"))) for n, line in enumerate(lines[1:], start=2) if n not in quarantined]
+
+
 def load_settlements(rows: list[dict[str, str]]) -> list[Settlement]:
-    groups: dict[tuple[str, str], Settlement] = {}
+    groups: dict[tuple[str, str, date], Settlement] = {}
     for row in rows:
         if row["Result"] != "ACK" or row["PaymentType"] not in SETTLING:
             continue
-        key = (row["MerchantId"], row["Currency"])
+        day = datetime.strptime(row["RequestTimestamp"], "%Y-%m-%d %H:%M:%S").date()
+        week = (day - FIRST_WEEK).days // 7
+        if not 0 <= week < WEEKS:
+            continue
+        start = FIRST_WEEK + timedelta(weeks=week)
+        key = (row["MerchantId"], row["Currency"], start)
         if key not in groups:
-            groups[key] = Settlement(row["MerchantId"], row["MerchantName"], row["Currency"],
-                                     row["ClearingInstituteName"], row["ClearingInstituteCountry"], [])
+            groups[key] = Settlement(row["MerchantId"], row["MerchantName"], row["Currency"], row["ClearingInstituteName"],
+                                     row["ClearingInstituteCountry"], (start, start + timedelta(days=6)), [])
         groups[key].items.append(row)
-    return sorted(groups.values(), key=lambda s: (s.merchant_name, s.currency))
+    return sorted(groups.values(), key=lambda s: (s.window[0], s.merchant_name, s.currency))
 
 
 def build_message(s: Settlement, msg_id: str, end_to_end: str, uetr: str, created: str, settle: date,
-                  window: tuple[date, date], debtor_bic: str, creditor_bic: str) -> str:
+                  debtor_bic: str, creditor_bic: str) -> str:
     sales, captures, refunds = (s.total(t) for t in ("DB", "CP", "RF"))
-    remittance = (f"Card settlement {window[0]:%Y-%m-%d} to {window[1]:%Y-%m-%d}: "
+    remittance = (f"Card settlement {s.window[0]:%Y-%m-%d} to {s.window[1]:%Y-%m-%d}: "
                   f"{sales[0]} sales, {captures[0]} captures, {refunds[0]} refunds")
     acquirer, merchant = escape(s.acquirer_name.upper()), escape(s.merchant_name.upper())
     town = TOWN[s.country]
@@ -184,7 +218,7 @@ def build_message(s: Settlement, msg_id: str, end_to_end: str, uetr: str, create
 
 
 def sql_text(value: str) -> str:
-    return "N'" + value.replace("'", "''") + "'"
+    return "N'" + value.replace("'", "''") + "'" if value else "NULL"
 
 
 def main() -> None:
@@ -194,15 +228,9 @@ def main() -> None:
     args = parser.parse_args()
 
     reference = args.root / "generator" / "reference"
-    with (reference / "card_transactions_sample.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.DictReader(handle, delimiter=";"))
-    source_bics = first_bic_by_country(reference / "bics_source.csv")
-    destination_bics = first_bic_by_country(reference / "bics_destination.csv")
-
-    request_days = [datetime.strptime(r["RequestTimestamp"], "%Y-%m-%d %H:%M:%S").date() for r in rows]
-    window = (min(request_days), max(request_days))
-    settle = next_business_day(window[1])
-    created = f"{settle:%Y-%m-%d}T{CREATION_TIME}"
+    source_directory = bics(reference / "bics_source.csv")
+    destination_directory = bics(reference / "bics_destination.csv")
+    debtor_by_country = first_bic_by_country(source_directory)
     rng = random.Random(args.seed)
 
     out_dir = reference / "card_settlements"
@@ -211,57 +239,57 @@ def main() -> None:
         stale.unlink()
 
     summary: list[dict[str, str]] = []
-    sql = [
-        "-- Card merchant settlements: one pacs.008 per merchant and currency, netting the approved card",
-        "-- activity in 03_seed_card_transactions.sql. Generated by generator/generate_card_settlements.py",
-        f"-- (seed {args.seed}); do not edit by hand. Safe to run once after 03_seed_card_transactions.sql.",
-        "USE Iso20022;",
-        "GO",
-    ]
-    skipped = []
-    for number, s in enumerate(load_settlements(rows), start=1):
-        if s.net <= 0:
-            skipped.append(f"{s.merchant_name} {s.currency} (net {s.net})")
-            continue
-        msg_id = f"ZZSTL{settle:%Y%m%d}{number:03d}"
+    items_sql: list[str] = []
+    numbers: dict[date, int] = {}
+    for s in load_settlements(clean_rows(reference)):
+        settle = next_business_day(s.window[1])
+        numbers[settle] = numbers.get(settle, 0) + 1
+        msg_id = f"ZZSTL{settle:%Y%m%d}{numbers[settle]:03d}"
         end_to_end = f"CARDSTL-{settle:%Y%m%d}-{s.merchant_id[:8].upper()}"
         uetr = str(uuid.UUID(int=rng.getrandbits(128), version=4))
-        debtor_bic, creditor_bic = source_bics[s.country], destination_bics[s.country]
+        debtor, creditor = debtor_by_country[s.country], creditor_bic(s.merchant_name, s.window[0])
+        failures = [code for code, failed in (("R-BUS-01", s.net <= 0), ("R-REF-01", creditor not in destination_directory)) if failed]
+        created = f"{settle:%Y-%m-%d}T{CREATION_TIME}"
         file_name = f"{msg_id}.xml"
-        (out_dir / file_name).write_text(
-            build_message(s, msg_id, end_to_end, uetr, created, settle, window, debtor_bic, creditor_bic),
-            encoding="utf-8")
+        (out_dir / file_name).write_text(build_message(s, msg_id, end_to_end, uetr, created, settle, debtor, creditor),
+                                         encoding="utf-8")
 
         (sales_n, sales), (cap_n, cap), (ref_n, ref) = (s.total(t) for t in ("DB", "CP", "RF"))
-        record = {
+        summary.append({
             "MsgId": msg_id, "EndToEndId": end_to_end, "UETR": uetr, "MerchantId": s.merchant_id,
-            "MerchantName": s.merchant_name, "Currency": s.currency, "WindowStart": f"{window[0]}",
-            "WindowEnd": f"{window[1]}", "SettlementDate": f"{settle}", "SalesCount": str(sales_n),
+            "MerchantName": s.merchant_name, "Currency": s.currency, "WindowStart": f"{s.window[0]}",
+            "WindowEnd": f"{s.window[1]}", "SettlementDate": f"{settle}", "SalesCount": str(sales_n),
             "SalesAmount": f"{sales:.2f}", "CaptureCount": str(cap_n), "CaptureAmount": f"{cap:.2f}",
             "RefundCount": str(ref_n), "RefundAmount": f"{ref:.2f}", "NetAmount": f"{s.net:.2f}",
-            "DebtorAgentBic": debtor_bic, "CreditorAgentBic": creditor_bic, "FileName": file_name,
-        }
-        summary.append(record)
-        numeric = {"SalesCount", "SalesAmount", "CaptureCount", "CaptureAmount", "RefundCount", "RefundAmount", "NetAmount"}
-        values = ",".join(v if k in numeric else sql_text(v) for k, v in record.items())
-        sql.append(f"INSERT INTO dbo.CARD_SETTLEMENT ({','.join(record)},CreationDateTime) "
-                   f"VALUES ({values},'{settle:%Y-%m-%d}T06:00:00');")
-        for item in s.items:
-            sql.append(f"INSERT INTO dbo.CARD_SETTLEMENT_ITEM (MsgId,UniqueId) "
-                       f"VALUES ({sql_text(msg_id)},{sql_text(item['UniqueId'])});")
-    sql.append("GO")
+            "DebtorAgentBic": debtor, "CreditorAgentBic": creditor, "FileName": file_name,
+            "Status": "REJECTED" if failures else "ACCEPTED", "FailureCodes": ",".join(failures),
+        })
+        items_sql += [f"({sql_text(msg_id)},{sql_text(item['UniqueId'])})" for item in s.items]
 
+    numeric = {"SalesCount", "SalesAmount", "CaptureCount", "CaptureAmount", "RefundCount", "RefundAmount", "NetAmount"}
+    columns = list(summary[0])
+    sql = [
+        "-- Weekly card merchant settlements (pacs.008), netting the clean rows of 03_seed_card_transactions.sql.",
+        f"-- Generated by generator/generate_card_settlements.py (seed {args.seed}); do not edit by hand.",
+        "USE Iso20022;",
+        "SET NOCOUNT ON;",
+        "GO",
+        f"INSERT INTO dbo.CARD_SETTLEMENT ({','.join(columns)},CreationDateTime) VALUES",
+        ",\n".join("(" + ",".join(r[k] if k in numeric else sql_text(r[k]) for k in columns)
+                   + f",'{r['SettlementDate']}T06:00:00')" for r in summary) + ";",
+        "GO",
+    ]
+    for i in range(0, len(items_sql), 500):  # SQL Server: at most 1,000 rows per VALUES list
+        sql += ["INSERT INTO dbo.CARD_SETTLEMENT_ITEM (MsgId,UniqueId) VALUES", ",\n".join(items_sql[i:i + 500]) + ";", "GO"]
     with (reference / "card_settlements.csv").open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(summary[0]), delimiter=";", lineterminator="\n")
+        writer = csv.DictWriter(handle, fieldnames=columns, delimiter=";", lineterminator="\n")
         writer.writeheader()
         writer.writerows(summary)
     (args.root / "sql" / "04_seed_card_settlements.sql").write_text("\n".join(sql) + "\n", encoding="utf-8")
 
-    for record in summary:
-        print(f"{record['MsgId']}  {record['MerchantName']:<17} {record['NetAmount']:>8} {record['Currency']}"
-              f"  {record['DebtorAgentBic']} -> {record['CreditorAgentBic']}")
-    if skipped:
-        print("skipped (net not above zero): " + ", ".join(skipped))
+    for r in summary:
+        print(f"{r['MsgId']}  {r['MerchantName']:<17} {r['NetAmount']:>9} {r['Currency']}  "
+              f"{r['DebtorAgentBic']} -> {r['CreditorAgentBic']}  {r['Status']} {r['FailureCodes']}")
 
 
 if __name__ == "__main__":
